@@ -1,0 +1,75 @@
+# Beat Productor — "Sou eu que vou seguir você" — versão BACKING VOCAL
+# Transposta 1 tom abaixo: de Ré maior (D) para Dó maior (C), compasso 3/4.
+# Acordes: G | C | G | Am | Gm   (Gm = empréstimo modal, como o Am era no original)
+# Melodia de B3 a G4: tessitura confortável para dobrar a voz (canto duplo).
+
+[projeto]
+versao      = 4
+bpm         = 90
+compasso    = 3/4
+compassos   = 6
+divisao     = 1/8
+loop        = nao
+repeticoes  = 1
+instrumento = lead
+
+[volume]
+piano   = 70
+bateria = 100
+baixo   = 80
+lofi    = 100
+lead    = 110
+
+[lead]
+# posição   nota  duração          sílaba
+1.3+1/2     B3    1/2              # Sou
+2.1         E4    1/2              # eu
+2.1+1/2     D4    1/2              # que
+2.2         E4    1/2              # vou
+2.2+1/2     D4    1/2              # se-
+2.3         E4    1/2              # guir
+2.3+1/2     G4    1/2              # vo-
+3.1         D4    1/2              # cê
+3.1+1/2     C#4   1/2              # do
+3.2         D4    1/2              # pri-
+3.2+1/2     C4    1/2              # mei-
+3.3         D4    1/2              # ro
+3.3+1/2     E4    1/2              # ra-
+4.1         C4    1/2              # bis-
+4.1+1/2     D4    1/2              # co a-
+4.2         C4    1/2              # té
+4.2+1/2     D4    1/2              # o
+4.3         C4    1/2              # bê
+4.3+1/2     B3    1/2              # a
+5.1         Bb3   2                # bá
+5.3         C4    1    pausa
+
+[piano]
+# G
+1.1         D3    3
+1.1         G3    3
+1.1         B3    3
+# C
+2.1         C3    3
+2.1         E3    3
+2.1         G3    3
+# G
+3.1         D3    3
+3.1         G3    3
+3.1         B3    3
+# Am
+4.1         C3    3
+4.1         E3    3
+4.1         A3    3
+# Gm
+5.1         D3    3
+5.1         G3    3
+5.1         Bb3   3
+
+[baixo]
+# tecla soa 2 oitavas abaixo (G3 = G1)
+1.1         G3    3
+2.1         C4    3
+3.1         G3    3
+4.1         A3    3
+5.1         G3    3
