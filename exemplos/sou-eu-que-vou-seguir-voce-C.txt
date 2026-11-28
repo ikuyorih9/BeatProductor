@@ -1,0 +1,60 @@
+# Beat Productor — "Sou eu que vou seguir você" — piano (partitura do print)
+# Dó maior (C), compasso 3/4, Moderato. Só piano: mão direita (melodia) + mão esquerda.
+# A partitura tem um sinal de repetição no início do compasso 2 (|: ), aqui escrito uma vez só.
+# Mão esquerda UMA OITAVA ACIMA do papel: o grid do app vai de C3 a B5 e a partitura
+# desce até G2 — as duas mãos juntas (G2 a G5) não cabem nas 3 oitavas.
+
+[projeto]
+versao      = 4
+bpm         = 108    # Moderato
+compasso    = 3/4
+compassos   = 6
+divisao     = 1/8
+loop        = nao
+repeticoes  = 1
+instrumento = piano
+
+[volume]
+piano   = 100
+bateria = 100
+baixo   = 100
+lofi    = 100
+lead    = 100
+
+[piano]
+# --- mão direita (melodia)
+1.3+1/2     G4    1/2              # Sou
+2.1         E5    1/2              # eu
+2.1+1/2     D5    1/2              # que
+2.2         E5    1/2              # vou
+2.2+1/2     D5    1/2              # se-
+2.3         E5    1/2              # guir
+2.3+1/2     G5    1/2              # vo-
+3.1         D5    1/2              # cê
+3.1+1/2     C#5   1/2              # do
+3.2         D5    1/2              # pri-
+3.2+1/2     C5    1/2              # mei-
+3.3         D5    1/2              # ro
+3.3+1/2     E5    1/2              # ra-
+4.1         C5    1/2              # bis-
+4.1+1/2     B4    1/2              # co a-
+4.2         C5    1/2              # té
+4.2+1/2     D5    1/2              # o
+4.3         C5    1/2              # bê
+4.3+1/2     B4    1/2              # a
+5.1         A#4   2                # bá
+5.3         A#4   1    pausa       # pausa de semínima
+
+# --- mão esquerda (semínimas, 1 oitava acima do papel)
+2.1         C4    1
+2.2         E4    1
+2.3         G4    1
+3.1         B3    1
+3.2         E4    1
+3.3         G4    1
+4.1         A3    1
+4.2         C4    1
+4.3         E4    1
+5.1         Bb3   1
+5.2         C4    1
+5.3         G3    1

@@ -1,11 +1,11 @@
-# Beat Productor — "Sou eu que vou seguir você" — versão BACKING VOCAL
-# Transposta 1 tom abaixo: de Ré maior (D) para Dó maior (C), compasso 3/4.
-# Acordes: G | C | G | Am | Gm   (Gm = empréstimo modal, como o Am era no original)
-# Melodia de B3 a G4: tessitura confortável para dobrar a voz (canto duplo).
+# Beat Productor — "Sou eu que vou seguir você" — versão BACKING VOCAL (só piano)
+# Dó maior (C), 3/4, Moderato — mesmo tom da partitura, melodia UMA OITAVA ABAIXO:
+# G3 a G4, região de canto duplo para voz masculina (barítono/tenor).
+# Mão esquerda na altura do papel; as notas abaixo de C3 (fim do grid) sobem uma oitava.
 
 [projeto]
 versao      = 4
-bpm         = 90
+bpm         = 108    # Moderato
 compasso    = 3/4
 compassos   = 6
 divisao     = 1/8
@@ -16,14 +16,13 @@ instrumento = piano
 [volume]
 piano   = 100
 bateria = 100
-baixo   = 80
+baixo   = 100
 lofi    = 100
 lead    = 100
 
 [piano]
-# --- melodia
-# posição   nota  duração          sílaba
-1.3+1/2     B3    1/2              # Sou
+# --- melodia (guia da voz), 1 oitava abaixo do papel
+1.3+1/2     G3    1/2              # Sou
 2.1         E4    1/2              # eu
 2.1+1/2     D4    1/2              # que
 2.2         E4    1/2              # vou
@@ -37,30 +36,24 @@ lead    = 100
 3.3         D4    1/2              # ro
 3.3+1/2     E4    1/2              # ra-
 4.1         C4    1/2              # bis-
-4.1+1/2     D4    1/2              # co a-
+4.1+1/2     B3    1/2              # co a-
 4.2         C4    1/2              # té
 4.2+1/2     D4    1/2              # o
 4.3         C4    1/2              # bê
 4.3+1/2     B3    1/2              # a
-5.1         Bb3   2                # bá
+5.1         A#3   2                # bá
+5.3         A#4   1    pausa       # pausa de semínima
 
-# --- acordes
-# G
-1.1         D3    3
-1.1         G3    3
-1.1         B3    2+1/2    # solta antes do "Sou" (B3)
-# C
-2.1         C3    3
-2.1         E3    3
-2.1         G3    3
-# G
-3.1         D3    3
-3.1         G3    3
-3.1         B3    3
-# Am
-4.1         C3    3
-4.1         E3    3
-4.1         A3    3
-# Gm
-5.1         D3    3
-5.1         G3    3    # o Bb3 do Gm vem da melodia
+# --- mão esquerda (semínimas)
+2.1         C3    1
+2.2         E3    1
+2.3         G3    1
+3.1         B3    1                # B2 no papel
+3.2         E3    1
+3.3         G3    1
+4.1         A3    1                # A2 no papel
+4.2         C3    1
+4.3         E3    1
+# 5.1: o Bb2 do papel subiria para Bb3, a mesma nota da melodia (A#3) — ela já soa
+5.2         C3    1
+5.3         G3    1                # G2 no papel
