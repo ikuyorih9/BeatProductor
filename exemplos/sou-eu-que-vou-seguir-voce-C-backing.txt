@@ -11,16 +11,17 @@ compassos   = 6
 divisao     = 1/8
 loop        = nao
 repeticoes  = 1
-instrumento = lead
+instrumento = piano
 
 [volume]
-piano   = 70
+piano   = 100
 bateria = 100
 baixo   = 80
 lofi    = 100
-lead    = 110
+lead    = 100
 
-[lead]
+[piano]
+# --- melodia
 # posição   nota  duração          sílaba
 1.3+1/2     B3    1/2              # Sou
 2.1         E4    1/2              # eu
@@ -42,13 +43,12 @@ lead    = 110
 4.3         C4    1/2              # bê
 4.3+1/2     B3    1/2              # a
 5.1         Bb3   2                # bá
-5.3         C4    1    pausa
 
-[piano]
+# --- acordes
 # G
 1.1         D3    3
 1.1         G3    3
-1.1         B3    3
+1.1         B3    2+1/2    # solta antes do "Sou" (B3)
 # C
 2.1         C3    3
 2.1         E3    3
@@ -63,13 +63,4 @@ lead    = 110
 4.1         A3    3
 # Gm
 5.1         D3    3
-5.1         G3    3
-5.1         Bb3   3
-
-[baixo]
-# tecla soa 2 oitavas abaixo (G3 = G1)
-1.1         G3    3
-2.1         C4    3
-3.1         G3    3
-4.1         A3    3
-5.1         G3    3
+5.1         G3    3    # o Bb3 do Gm vem da melodia
