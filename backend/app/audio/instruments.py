@@ -124,17 +124,41 @@ def _noise(n: int, seed: int) -> np.ndarray:
     return np.random.default_rng(seed).uniform(-1.0, 1.0, n)
 
 
+#: Reflexões da sala (atraso em s, nível): dão ao bumbo e ao chimbal o "eco" de uma bateria de rock
+#: gravada numa sala, em vez do golpe seco de beat eletrônico (= frontend ROOM_REFLECTIONS).
+ROOM_REFLECTIONS = ((0.017, 0.34), (0.029, 0.26), (0.043, 0.2), (0.061, 0.14), (0.087, 0.09), (0.121, 0.05))
+ROOM_TAIL = 0.13
+
+
+def _room(dry: np.ndarray, cutoff_hz: float, sr: int) -> np.ndarray:
+    """Som direto + reflexões atrasadas (filtradas em `cutoff_hz`: paredes absorvem os agudos)."""
+    out = np.zeros(len(dry) + int(ROOM_TAIL * sr))
+    out[: len(dry)] += dry
+    wet = _filter(dry, "lowpass", cutoff_hz, sr)
+    for delay, level in ROOM_REFLECTIONS:
+        k = int(round(delay * sr))
+        out[k : k + len(dry)] += level * wet
+    return out
+
+
+#: Bumbo de rock: duração do corpo (s) antes das reflexões da sala.
+KICK_DECAY = 0.56
+
+
 def _kick(sr: int) -> np.ndarray:
-    """Seno grave (160→50 Hz) + knock médio (330→110 Hz): o knock faz o bumbo ser ouvido mesmo em
-    alto-falantes pequenos, que não reproduzem 50 Hz. Sem ruído (um estalo de ruído soava como chiado)."""
-    n = int(0.47 * sr)
+    """Bumbo de rock: corpo grave e longo (120→48 Hz, ~0,56 s), segundo modo da pele (×1,59), knock
+    médio (300→100 Hz, para alto-falantes pequenos que não reproduzem 48 Hz), batida do pedal (ruído
+    abafado, sem chiado) e reflexões de sala escuras."""
+    n = int(KICK_DECAY * sr)
     t = _time(n, sr)
-    freq = np.where(t < 0.12, 160.0 * (50.0 / 160.0) ** (t / 0.12), 50.0)
-    env = np.where(t < 0.003, 0.8 * t / 0.003, _exp_decay(np.maximum(t - 0.003, 0), 0.8, 0.447))
+    freq = np.where(t < 0.09, 120.0 * (48.0 / 120.0) ** (t / 0.09), 48.0)
+    env = np.where(t < 0.003, 0.8 * t / 0.003, _exp_decay(np.maximum(t - 0.003, 0), 0.8, KICK_DECAY - 0.003))
     body = np.sin(TWO_PI * _phase(freq, n, sr)) * env
-    knock_freq = np.where(t < 0.04, 330.0 * (110.0 / 330.0) ** (t / 0.04), 110.0)
-    knock = np.sin(TWO_PI * _phase(knock_freq, n, sr)) * _exp_decay(t, 0.3, 0.12)
-    return body + knock
+    mode = np.sin(TWO_PI * _phase(freq * 1.59, n, sr)) * _exp_decay(t, 0.18, 0.3)
+    knock_freq = np.where(t < 0.05, 300.0 * (100.0 / 300.0) ** (t / 0.05), 100.0)
+    knock = np.sin(TWO_PI * _phase(knock_freq, n, sr)) * _exp_decay(t, 0.3, 0.15)
+    beater = _filter(_filter(_noise(n, 3), "lowpass", 3500.0, sr), "highpass", 1200.0, sr) * _exp_decay(t, 0.12, 0.025)
+    return _room(body + mode + knock + beater, 1500.0, sr)
 
 
 def _snare(sr: int) -> np.ndarray:
@@ -146,10 +170,20 @@ def _snare(sr: int) -> np.ndarray:
     return noise + body
 
 
-def _hihat(sr: int, decay: float, seed: int) -> np.ndarray:
-    n = int((decay + 0.02) * sr)
+#: Chimbal de rock: duração (s) da cauda antes das reflexões da sala.
+HIHAT_DECAY = 0.3
+
+
+def _hihat(sr: int, seed: int) -> np.ndarray:
+    """Chimbal de rock: metal (ondas quadradas como nos pratos, mais agudas) + ruído, com ataque forte
+    que cai em 60 ms e uma cauda baixa que soa até 0,3 s, mais as reflexões da sala."""
+    n = int(HIHAT_DECAY * sr)
     t = _time(n, sr)
-    return _filter(_noise(n, seed), "highpass", 7000.0, sr) * _exp_decay(t, 0.32, decay)
+    tone = _filter(_metal(n, sr, 1.5), "highpass", 7500.0, sr) * (0.35 / len(METAL_FREQUENCIES))
+    hiss = _filter(_noise(n, seed), "highpass", 6000.0, sr) * 0.3
+    after = np.maximum(t - 0.001, 0)
+    env = np.where(t < 0.001, t / 0.001, _exp_decay(after, 0.75, 0.06) + _exp_decay(after, 0.25, HIHAT_DECAY - 0.001))
+    return _room((tone + hiss) * env, 9000.0, sr)
 
 
 #: Tons: queda de afinação `from`→`to` Hz em `glide` s; silencia em `decay` s (= frontend TOMS).
@@ -244,7 +278,7 @@ def drums(midi: int, duration: float, sr: int = SAMPLE_RATE) -> np.ndarray:  # n
     elif piece == "snare":
         signal = _snare(sr)
     elif piece == "hihat":
-        signal = _hihat(sr, 0.08, seed=2)
+        signal = _hihat(sr, seed=2)
     elif piece in TOMS:
         signal = _tom(sr, **TOMS[piece], seed=4)
     elif piece in CYMBALS:

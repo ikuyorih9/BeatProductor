@@ -242,9 +242,9 @@ rola para deixá-las no meio. Cada tecla é uma peça — pratos em cima, tambor
 | G4  | **Tom 1** | Tom agudo |
 | F#4 | **Tom 2** | Tom médio |
 | F4  | **Surdo** | Tom grave |
-| E4  | **Chimbal** | Chimbal fechado, curto |
+| E4  | **Chimbal** | Chimbal de rock: metálico, com cauda curta e eco de sala |
 | D#4 | **Caixa** | |
-| D4  | **Bumbo** | Grave com "knock" médio, audível até em alto-falante de notebook |
+| D4  | **Bumbo** | Bumbo de rock: grave, encorpado e longo, com eco de sala; o "knock" médio o mantém audível até em alto-falante de notebook |
 | C#4 | **Octobans** | Tons estreitos e agudos, curtos |
 | C4  | **Rototons** | Tons sem casco, com a afinação "caindo" bem audível |
 | B3  | **Cowbell** | Campana metálica |

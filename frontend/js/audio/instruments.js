@@ -72,30 +72,79 @@ function noiseSource(ctx, noiseBuffer) {
 }
 
 /**
- * Bumbo: seno grave com queda de afinação + "knock" médio. Só o grave (50 Hz) some em
- * alto-falantes pequenos (notebook, celular); o knock (330→110 Hz) faz o bumbo ser ouvido em
- * qualquer caixa de som. Sem ruído: um estalo de ruído soava como chiado.
+ * Reflexões da sala (atraso em s, nível): dão ao bumbo e ao chimbal o "eco" de uma bateria de rock
+ * gravada numa sala, em vez do golpe seco de beat eletrônico (= backend ROOM_REFLECTIONS).
  */
-function kick(ctx, when) {
+export const ROOM_REFLECTIONS = Object.freeze([[0.017, 0.34], [0.029, 0.26], [0.043, 0.2], [0.061, 0.14], [0.087, 0.09], [0.121, 0.05]]);
+const ROOM_TAIL = 0.13;
+
+/** Liga `dry` direto em `output` e, filtrado em `cutoff` Hz (paredes absorvem os agudos), nas reflexões. */
+function room(ctx, dry, output, cutoff) {
+  dry.connect(output);
+  const lowpass = ctx.createBiquadFilter();
+  lowpass.type = 'lowpass';
+  lowpass.frequency.value = cutoff;
+  dry.connect(lowpass);
+  for (const [delayTime, level] of ROOM_REFLECTIONS) {
+    const delay = ctx.createDelay(0.2);
+    delay.delayTime.value = delayTime;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    lowpass.connect(delay).connect(gain).connect(output);
+  }
+}
+
+/** Bumbo de rock: duração do corpo (s) antes das reflexões da sala. */
+const KICK_DECAY = 0.56;
+
+/**
+ * Bumbo de rock: corpo grave e longo (120→48 Hz, ~0,56 s), segundo modo da pele (×1,59), knock médio
+ * (300→100 Hz, para alto-falantes pequenos que não reproduzem 48 Hz), batida do pedal (ruído abafado,
+ * sem chiado) e reflexões de sala escuras.
+ */
+function kick(ctx, when, noiseBuffer) {
   const output = ctx.createGain();
-  const osc = oscillator(ctx, 'sine', 160);
-  osc.frequency.setValueAtTime(160, when);
-  osc.frequency.exponentialRampToValueAtTime(50, when + 0.12);
+  const dry = ctx.createGain();
+  room(ctx, dry, output, 1500);
+
+  const osc = oscillator(ctx, 'sine', 120);
+  osc.frequency.setValueAtTime(120, when);
+  osc.frequency.exponentialRampToValueAtTime(48, when + 0.09);
   const bodyGain = ctx.createGain();
-  osc.connect(bodyGain).connect(output);
+  osc.connect(bodyGain).connect(dry);
   bodyGain.gain.setValueAtTime(0, when);
   bodyGain.gain.linearRampToValueAtTime(0.8, when + 0.003);
-  bodyGain.gain.exponentialRampToValueAtTime(0.001, when + 0.45);
+  bodyGain.gain.exponentialRampToValueAtTime(0.001, when + KICK_DECAY);
 
-  const knock = oscillator(ctx, 'sine', 330);
-  knock.frequency.setValueAtTime(330, when);
-  knock.frequency.exponentialRampToValueAtTime(110, when + 0.04);
+  const mode = oscillator(ctx, 'sine', 120 * 1.59);
+  mode.frequency.setValueAtTime(120 * 1.59, when);
+  mode.frequency.exponentialRampToValueAtTime(48 * 1.59, when + 0.09);
+  const modeGain = ctx.createGain();
+  mode.connect(modeGain).connect(dry);
+  modeGain.gain.setValueAtTime(0.18, when);
+  modeGain.gain.exponentialRampToValueAtTime(0.001, when + 0.3);
+
+  const knock = oscillator(ctx, 'sine', 300);
+  knock.frequency.setValueAtTime(300, when);
+  knock.frequency.exponentialRampToValueAtTime(100, when + 0.05);
   const knockGain = ctx.createGain();
-  knock.connect(knockGain).connect(output);
+  knock.connect(knockGain).connect(dry);
   knockGain.gain.setValueAtTime(0.3, when);
-  knockGain.gain.exponentialRampToValueAtTime(0.001, when + 0.12);
+  knockGain.gain.exponentialRampToValueAtTime(0.001, when + 0.15);
 
-  return { output, sources: [osc, knock], endTime: when + 0.47 };
+  const beater = noiseSource(ctx, noiseBuffer);
+  const beaterLow = ctx.createBiquadFilter();
+  beaterLow.type = 'lowpass';
+  beaterLow.frequency.value = 3500;
+  const beaterHigh = ctx.createBiquadFilter();
+  beaterHigh.type = 'highpass';
+  beaterHigh.frequency.value = 1200;
+  const beaterGain = ctx.createGain();
+  beater.connect(beaterLow).connect(beaterHigh).connect(beaterGain).connect(dry);
+  beaterGain.gain.setValueAtTime(0.12, when);
+  beaterGain.gain.exponentialRampToValueAtTime(0.001, when + 0.025);
+
+  return { output, sources: [osc, mode, knock, beater], endTime: when + KICK_DECAY + ROOM_TAIL };
 }
 
 function snare(ctx, when, noiseBuffer) {
@@ -118,16 +167,48 @@ function snare(ctx, when, noiseBuffer) {
   return { output, sources: [noise, body], endTime: when + 0.32 };
 }
 
-function hihat(ctx, when, noiseBuffer, decay) {
+/** Chimbal de rock: duração (s) da cauda antes das reflexões da sala. */
+const HIHAT_DECAY = 0.3;
+
+/**
+ * Chimbal de rock: metal (ondas quadradas como nos pratos, mais agudas) + ruído, com ataque forte que
+ * cai em 60 ms e uma cauda baixa que soa até 0,3 s, mais as reflexões da sala.
+ */
+function hihat(ctx, when, noiseBuffer) {
   const output = ctx.createGain();
-  const noise = noiseSource(ctx, noiseBuffer);
-  const highpass = ctx.createBiquadFilter();
-  highpass.type = 'highpass';
-  highpass.frequency.value = 7000;
-  noise.connect(highpass).connect(output);
-  output.gain.setValueAtTime(0.32, when);
-  output.gain.exponentialRampToValueAtTime(0.001, when + decay);
-  return { output, sources: [noise], endTime: when + decay + 0.02 };
+  const dry = ctx.createGain();
+  room(ctx, dry, output, 9000);
+
+  const mix = ctx.createGain();
+  const metalHighpass = ctx.createBiquadFilter();
+  metalHighpass.type = 'highpass';
+  metalHighpass.frequency.value = 7500;
+  const metalGain = ctx.createGain();
+  metalGain.gain.value = 0.35 / METAL_FREQUENCIES.length;
+  metalHighpass.connect(metalGain).connect(mix);
+  const sources = METAL_FREQUENCIES.map((frequency) => {
+    const osc = oscillator(ctx, 'square', frequency * 1.5);
+    osc.connect(metalHighpass);
+    return osc;
+  });
+  const hiss = noiseSource(ctx, noiseBuffer);
+  const noiseHighpass = ctx.createBiquadFilter();
+  noiseHighpass.type = 'highpass';
+  noiseHighpass.frequency.value = 6000;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0.3;
+  hiss.connect(noiseHighpass).connect(noiseGain).connect(mix);
+  sources.push(hiss);
+
+  // Dois envelopes somados: o golpe (cai em 60 ms) e a cauda baixa (até HIHAT_DECAY).
+  for (const [level, decay] of [[0.75, 0.06], [0.25, HIHAT_DECAY - 0.001]]) {
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, when);
+    env.gain.linearRampToValueAtTime(level, when + 0.001);
+    env.gain.exponentialRampToValueAtTime(0.001, when + 0.001 + decay);
+    mix.connect(env).connect(dry);
+  }
+  return { output, sources, endTime: when + HIHAT_DECAY + ROOM_TAIL };
 }
 
 /**
@@ -259,9 +340,9 @@ function ping(ctx, when, noiseBuffer, { partials, decay, noise = 0, noiseCutoff 
 export function drums(ctx, { midi, when }, { noiseBuffer }) {
   const piece = drumPieceForMidi(midi);
   switch (piece?.id) {
-    case 'kick': return kick(ctx, when);
+    case 'kick': return kick(ctx, when, noiseBuffer);
     case 'snare': return snare(ctx, when, noiseBuffer);
-    case 'hihat': return hihat(ctx, when, noiseBuffer, 0.08);
+    case 'hihat': return hihat(ctx, when, noiseBuffer);
     default:
       if (TOMS[piece?.id]) return tom(ctx, when, noiseBuffer, TOMS[piece.id]);
       if (CYMBALS[piece?.id]) return cymbal(ctx, when, noiseBuffer, CYMBALS[piece.id]);
