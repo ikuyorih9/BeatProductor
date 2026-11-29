@@ -155,3 +155,37 @@ def test_drums_at_200_percent_are_12_db_louder_in_the_mix():
     base = render_pass([Event(0.0, "D#4", 0.1, "drums", 1.0)], 0.5)
     loud = render_pass([Event(0.0, "D#4", 0.1, "drums", 4.0)], 0.5)
     assert 20 * np.log10(_rms(loud) / _rms(base)) == pytest.approx(12.04, abs=0.01)
+
+
+def test_hitting_a_drum_again_cuts_the_previous_one():
+    """Bater de novo numa peça corta a cauda da anterior (fade de 5 ms que termina no golpe novo):
+    o 2º golpe é IGUAL ao golpe sozinho, amostra por amostra."""
+    alone = render_pass([Event(0.0, "D4", 0.1, "drums")], 1.0)
+    twice = render_pass([Event(0.0, "D4", 0.1, "drums"), Event(0.3, "D4", 0.1, "drums")], 1.0)
+    second = int(0.3 * SR)
+    fade = int(0.005 * SR)
+    np.testing.assert_allclose(twice[:second - fade], alone[:second - fade])  # até o corte: só o 1º
+    np.testing.assert_allclose(twice[second:], alone[: len(twice) - second], atol=1e-7)
+
+
+def test_closed_hihat_cuts_the_open_one_but_other_pieces_ring_together():
+    open_then_closed = render_pass([Event(0.0, "D5", 0.1, "drums"), Event(0.5, "E4", 0.1, "drums")], 1.0)
+    closed = render_pass([Event(0.5, "E4", 0.1, "drums")], 1.0)
+    after = int(0.5 * SR)
+    np.testing.assert_allclose(open_then_closed[after:len(closed)], closed[after:], atol=1e-7)
+    kick_and_snare = render_pass([Event(0.0, "D4", 0.1, "drums"), Event(0.3, "D#4", 0.1, "drums")], 1.0)
+    kick = render_pass([Event(0.0, "D4", 0.1, "drums")], 1.0)
+    snare = render_pass([Event(0.3, "D#4", 0.1, "drums")], 1.0)
+    n = min(len(kick), len(snare))
+    np.testing.assert_allclose(kick_and_snare[:n], kick[:n] + snare[:n], atol=1e-6)
+
+
+def test_in_a_loop_the_next_repetition_cuts_the_drum_tail():
+    """O chimbal aberto no fim da volta é cortado pelo 1º chimbal da volta seguinte (como no navegador);
+    na última volta, a cauda soa até o fim."""
+    events = [Event(0.0, "E4", 0.1, "drums"), Event(0.75, "D5", 0.1, "drums")]
+    looped = render_pass(events, 1.0, wrap=True)
+    free = render_pass(events, 1.0)
+    cut = SR
+    assert len(looped) <= cut or np.max(np.abs(looped[cut:])) == 0
+    assert np.max(np.abs(free[cut:])) > 0.01

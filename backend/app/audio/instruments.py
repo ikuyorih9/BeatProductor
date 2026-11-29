@@ -137,7 +137,7 @@ def _noise(n: int, seed: int) -> np.ndarray:
 #: `duration` = quando a peça chega a -60 dB. `gain` = calibração de volume (igual ao kit anterior).
 #: Espelha frontend DRUM_MODELS — as duas implementações fazem a mesma conta.
 DRUM_MODELS = {
-    "kick": {"gain": 1.0, "duration": 0.89, "parts": (
+    "kick": {"gain": 0.96, "duration": 0.89, "parts": (
         ("glide", 100, 37, 0.068, (0.6142, 0.005999, 0.09235, 0.9949, 472.6, 37.48)),
         ("tone", 60, (0.08144, 0.006, 0.1447, 0.01877, 13180.0, 56.94)),
         ("tone", 88, (0.07065, 0.006, 0.15, 0.887, 271.0, 30.0)),
@@ -219,11 +219,24 @@ def drum_envelope(env: tuple, t: np.ndarray) -> np.ndarray:
     return level * np.minimum(1.0, t / attack) * decay
 
 
+def seeded_noise(n: int, seed: int) -> np.ndarray:
+    """Ruído branco em [-1, 1) pelo gerador mulberry32 (= frontend seededNoise, amostra por amostra).
+    Cada amostra depende só de seed + i·0x6D2B79F5, então dá para calcular tudo de uma vez."""
+    mask = np.uint64(0xFFFFFFFF)
+    a = (np.uint64(seed) + np.arange(1, n + 1, dtype=np.uint64) * np.uint64(0x6D2B79F5)) & mask
+    t = ((a ^ (a >> np.uint64(15))) * (a | np.uint64(1))) & mask
+    t = (((t + (((t ^ (t >> np.uint64(7))) * (t | np.uint64(61))) & mask)) & mask) ^ t) & mask
+    return ((t ^ (t >> np.uint64(14))).astype(np.float64) / 4294967296.0) * 2.0 - 1.0
+
+
+@lru_cache(maxsize=8)
 def _modeled(sr: int, name: str, seed: int) -> np.ndarray:
+    """Renderiza a peça modelada UMA vez (todo golpe é a mesma amostra: som determinístico).
+    Espelha frontend renderModeledPiece, amostra por amostra."""
     model = DRUM_MODELS[name]
     n = int(model["duration"] * sr)
     t = _time(n, sr)
-    noise = _noise(n, seed)
+    noise = seeded_noise(n, seed)
     out = np.zeros(n)
     for part in model["parts"]:
         kind, env = part[0], part[-1]
@@ -236,7 +249,9 @@ def _modeled(sr: int, name: str, seed: int) -> np.ndarray:
         else:
             _, freq, q, _ = part
             out += _bandpass(_bandpass(noise, freq, q, sr), freq, q, sr) * drum_envelope(env, t)
-    return out * model["gain"]
+    out = _fade_tail((out * model["gain"]).astype(np.float32), sr)
+    out.setflags(write=False)
+    return out
 
 
 #: Tons: queda de afinação `from`→`to` Hz em `glide` s; silencia em `decay` s (= frontend TOMS).
@@ -328,7 +343,7 @@ def drums(midi: int, duration: float, sr: int = SAMPLE_RATE) -> np.ndarray:  # n
     """Bateria one-shot: cada tecla do kit (A3 a D5) é uma peça; a duração é ignorada."""
     piece = drum_piece_for_midi(midi)
     if piece in DRUM_MODELS:
-        signal = _modeled(sr, piece, seed=_MODEL_SEEDS[piece])
+        return _modeled(sr, piece, seed=_MODEL_SEEDS[piece]).copy()
     elif piece in TOMS:
         signal = _tom(sr, **TOMS[piece], seed=4)
     elif piece in CYMBALS:

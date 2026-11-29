@@ -252,6 +252,10 @@ rola para deixá-las no meio. Cada tecla é uma peça — pratos em cima, tambor
 | A#3 | **Jam block** | Bloco de plástico: estalo seco e agudo |
 | A3  | **Pandeirola** | Platinelas: chiado metálico curto |
 
+- **Cada golpe soa sempre igual.** Bater de novo numa peça que ainda está soando corta a anterior (um fade de
+  5 ms que termina quando o golpe novo começa), como numa bateria eletrônica; o **chimbal fechado corta o
+  aberto** (e vice-versa), como no chimbal de verdade. Peças diferentes (bumbo e caixa, por exemplo) soam juntas.
+  O arquivo exportado faz o mesmo, inclusive na volta do loop.
 - As outras 18 teclas (9 acima e 9 abaixo do kit) ficam **riscadas**: não tocam, não recebem notas nem pausas, e a seleção não pode ser
   arrastada (nem movida com as setas) para fora do kit. Ao colar na bateria notas copiadas de outras alturas, as
   que caem fora do kit ficam de fora (o app avisa).

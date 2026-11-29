@@ -12,10 +12,12 @@
 import { INSTRUMENT_TRIM, VOLUME } from '../config.js';
 import { drumPieceForMidi } from '../core/music.js';
 import { volumeToGain } from '../core/volume.js';
-import { INSTRUMENT_FACTORIES } from './instruments.js';
+import { INSTRUMENT_FACTORIES, prepareDrums, seededNoise } from './instruments.js';
 
 const MAX_VOICES = 96;
 const FADE_SECONDS = 0.02;
+/** Fade (s) da peça da bateria cortada por um golpe novo: termina quando o golpe novo começa. */
+export const CHOKE_FADE = 0.005;
 export const MASTER_GAIN = 0.45;
 
 /**
@@ -56,17 +58,27 @@ export function createOutputChain(ctx) {
 
 /** Ruído branco compartilhado pelas vozes da bateria (2 s: cobre a cauda do prato de ataque). */
 export function createNoiseBuffer(ctx, seconds = 2) {
+  // Com semente: o ruído (e o som das peças que o usam) é o mesmo em toda sessão.
   const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+  buffer.copyToChannel(Float32Array.from(seededNoise(buffer.length, 7)), 0);
   return buffer;
 }
 
+/**
+ * Grupo de corte da bateria: bater de novo numa peça corta (fade de CHOKE_FADE) a que ainda soa, como
+ * numa bateria eletrônica — cada golpe soa igual, sem somar com a cauda do anterior. O chimbal fechado e o
+ * aberto são a mesma peça: um corta o outro, como no chimbal de verdade. (= backend choke_group)
+ */
+export function chokeGroup(piece) {
+  return piece.id === 'hihat_open' ? 'hihat' : piece.id;
+}
+
 export class AudioEngine {
-  constructor() {
+  /** @param {BaseAudioContext} [context] contexto já pronto (os testes passam um OfflineAudioContext). */
+  constructor(context = null) {
     const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
-    if (!AudioContextClass) throw new Error('Este navegador não suporta a Web Audio API.');
-    this.context = new AudioContextClass({ latencyHint: 'interactive' });
+    if (!context && !AudioContextClass) throw new Error('Este navegador não suporta a Web Audio API.');
+    this.context = context ?? new AudioContextClass({ latencyHint: 'interactive' });
 
     this.master = createOutputChain(this.context).master;
 
@@ -80,6 +92,7 @@ export class AudioEngine {
     }
 
     this.noiseBuffer = createNoiseBuffer(this.context);
+    prepareDrums(this.context);
     this.voices = new Set();
     this.stats = { scheduled: 0, previews: 0 };
   }
@@ -122,7 +135,10 @@ export class AudioEngine {
     // Na bateria só as teclas do kit soam (as outras ficam desativadas na interface).
     const piece = instrument === 'drums' ? drumPieceForMidi(midi) : null;
     if (instrument === 'drums' && !piece) return null;
-    const start = Math.max(when, this.context.currentTime);
+    // Início numa amostra inteira: o navegador não interpola o som (que mudaria o brilho a cada golpe).
+    const rate = this.context.sampleRate;
+    const start = Math.max(Math.round(when * rate), Math.ceil(this.context.currentTime * rate)) / rate;
+    if (piece) this._choke(chokeGroup(piece), start);
     const voice = factory(this.context, { midi, when: start, duration: Math.max(0.02, duration) }, { noiseBuffer: this.noiseBuffer });
 
     const kill = this.context.createGain();
@@ -131,6 +147,7 @@ export class AudioEngine {
     voice.output.connect(kill).connect(this.buses[instrument]);
     voice.kill = kill;
     voice.startTime = start;
+    voice.chokeGroup = piece ? chokeGroup(piece) : null;
 
     for (const source of voice.sources) {
       source.start(start);
@@ -157,6 +174,31 @@ export class AudioEngine {
     const now = this.context.currentTime;
     for (const voice of [...this.voices]) {
       if (voice.startTime > now) this._stopVoice(voice, now);
+    }
+  }
+
+  /**
+   * Corta as vozes do grupo que começaram antes de `at` e ainda soam: fade de CHOKE_FADE que TERMINA em
+   * `at`, então o golpe novo começa limpo, sem a cauda do anterior por cima (= backend CHOKE_FADE).
+   */
+  _choke(group, at) {
+    const now = this.context.currentTime;
+    for (const voice of [...this.voices]) {
+      if (voice.chokeGroup !== group || voice.startTime >= at || voice.endTime <= at) continue;
+      const fadeStart = Math.max(now, at - CHOKE_FADE, voice.startTime);
+      const fadeEnd = Math.max(at, fadeStart + 0.001);
+      const gain = voice.kill.gain;
+      gain.cancelScheduledValues(fadeStart);
+      gain.setValueAtTime(gain.value, fadeStart);
+      gain.linearRampToValueAtTime(0, fadeEnd);
+      for (const source of voice.sources) {
+        try {
+          source.stop(fadeEnd + 0.001);
+        } catch {
+          // fonte já parada — nada a fazer
+        }
+      }
+      this._release(voice);
     }
   }
 

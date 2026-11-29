@@ -807,6 +807,45 @@ em D5, equilíbrio e saturação das 18 peças no Web Audio real.
 
 ---
 
+## 2026-11-29 — Bateria determinística: todo golpe soa igual
+
+**Pedido:** "quando eu clico vezes diferentes no chimbal aberto/fechado ele muda o áudio… isso também acontece com o
+bumbo". Medi no Chrome (OfflineAudioContext, mesma cadeia do app) em vez de supor:
+- As vozes em si eram idênticas (diferença de -140 dB entre golpes isolados).
+- **Causa principal — cauda sobreposta:** o chimbal aberto soa 2 s e o bumbo 0,9 s; clicando de novo antes disso, o
+  golpe novo se somava à cauda do anterior (chimbal aberto: -8 dB de diferença, ou seja, outro som).
+- **Início em fração de amostra:** no play, o Chrome interpola o ruído conforme a fração, e o brilho do chimbal
+  variava ~1 dB de golpe para golpe.
+- **Ruído sorteado** (`Math.random`) a cada carregamento da página, e diferente do ruído do servidor.
+- **Compressor da saída:** o 1º golpe de um contexto recém-criado sai até 6 dB mais baixo (estado inicial do
+  DynamicsCompressor do Chrome). No app, o contexto fica tocando silêncio antes do 1º clique, e isso não ocorre.
+
+**Correções** (navegador e servidor iguais):
+- **Corte por golpe novo** (grupo de corte, como numa bateria eletrônica): bater de novo numa peça corta a que ainda
+  soa, com um fade de 5 ms que **termina** quando o golpe novo começa (o ataque novo sai limpo). O chimbal fechado e o
+  aberto formam um grupo só. Peças diferentes continuam soando juntas.
+  - Na exportação vale o mesmo, inclusive na volta do loop: as voltas que têm outra depois são renderizadas com as
+    caudas cortadas pelos golpes da volta seguinte; a última volta soa livre.
+- **Peças modeladas pré-renderizadas:** bumbo, caixa e chimbais são calculados UMA vez numa amostra (AudioBuffer) e
+  todo golpe toca essa amostra. A conta é a mesma do servidor, amostra por amostra: ruído mulberry32 com semente
+  (vetorizado no NumPy), passa-faixa biquad em forma direta II transposta (= `lfilter`), mesmos envelopes. Os testes
+  de paridade conferem as mesmas amostras de referência nos dois lados. São 30 a 90 ms por peça, calculados logo que
+  o motor de áudio é criado, para o 1º clique não atrasar. Cada golpe passou de ~30 nós de áudio para 1.
+- **Início em amostra inteira** em toda nota (`playNote`).
+- **Ruído das outras peças com semente** (mulberry32): o mesmo som em toda sessão.
+- O ganho do bumbo foi para 0,96, porque o ruído novo levava o pico a 1,03.
+- `AudioEngine` aceita um contexto pronto, e o teste E2E toca o motor de verdade num OfflineAudioContext.
+
+**Resultado medido** (motor real, cliques a cada 0,4 s e em frações de amostra): antes do compressor, cada golpe é
+idêntico ao golpe isolado (diferença menor que -100 dB). Na saída, o compressor aplica +0,54 dB a todos e varia
+menos de 0,1 dB entre golpes (inaudível).
+
+**Testes:** pytest — paridade das 4 peças modeladas, ruído mulberry32, o 2º golpe igual ao golpe sozinho, o chimbal
+fechado cortando o aberto (e bumbo + caixa somando), o corte na volta do loop. `node:test` — paridade, determinismo,
+grupo de corte. E2E — golpes repetidos no motor real.
+
+---
+
 ## Resumo final
 
 | Requisito | Onde |
@@ -822,4 +861,4 @@ em D5, equilíbrio e saturação das 18 peças no Web Audio real.
 | RNF02 Sem build/dependências pesadas | Vanilla JS em ES Modules + Tailwind via CDN, zero pacotes npm |
 | RNF03 MP3 limpo, sem cortes no loop | overlap-add, normalização −1 dBFS, fades de borda |
 
-**Totais:** 176 testes pytest · 119 testes `node:test` · 45 verificações E2E em navegador real.
+**Totais:** 184 testes pytest · 122 testes `node:test` · 46 verificações E2E em navegador real.

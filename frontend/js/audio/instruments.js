@@ -84,7 +84,7 @@ function noiseSource(ctx, noiseBuffer) {
  * Espelha backend DRUM_MODELS — as duas implementações fazem a mesma conta.
  */
 export const DRUM_MODELS = Object.freeze({
-  kick: { gain: 1, duration: 0.89, parts: [
+  kick: { gain: 0.96, duration: 0.89, parts: [
     ['glide', 100, 37, 0.068, [0.6142, 0.005999, 0.09235, 0.9949, 472.6, 37.48]],
     ['tone', 60, [0.08144, 0.006, 0.1447, 0.01877, 13180.0, 56.94]],
     ['tone', 88, [0.07065, 0.006, 0.15, 0.887, 271.0, 30.0]],
@@ -156,63 +156,108 @@ export function drumEnvelope([level, attack, hold, fast, fastDb, slowDb], t) {
   return level * Math.min(1, t / attack) * decay;
 }
 
-/** Passo (s) das curvas de envelope: 0,5 ms, fino o bastante para os ataques curtos. */
-const ENVELOPE_STEP = 0.0005;
-const envelopeCurves = new Map();
-
-/** Curvas de envelope de cada componente da peça (calculadas uma vez, já com o `gain` da peça). */
-function modelCurves(id) {
-  if (!envelopeCurves.has(id)) {
-    const { duration, gain, parts } = DRUM_MODELS[id];
-    const points = Math.round(duration / ENVELOPE_STEP) + 1;
-    envelopeCurves.set(id, parts.map((part) => {
-      const env = part[part.length - 1];
-      const curve = new Float32Array(points);
-      for (let i = 0; i < points; i += 1) curve[i] = gain * drumEnvelope(env, i * ENVELOPE_STEP);
-      curve[points - 1] = 0; // termina em silêncio (sem estalo)
-      return curve;
-    }));
+/** Ruído branco em [-1, 1) pelo gerador mulberry32 com semente (= backend seeded_noise, amostra por amostra). */
+export function seededNoise(length, seed) {
+  const out = new Float64Array(length);
+  let a = seed >>> 0;
+  for (let i = 0; i < length; i += 1) {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    out[i] = (((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1;
   }
-  return envelopeCurves.get(id);
+  return out;
 }
 
-function modeled(ctx, when, noiseBuffer, id) {
-  const { duration, parts } = DRUM_MODELS[id];
-  const curves = modelCurves(id);
-  const output = ctx.createGain();
-  const sources = [];
-  let noise = null; // um só ruído por golpe, filtrado em cada faixa (como no servidor)
-  parts.forEach((part, index) => {
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0, when);
-    env.gain.setValueCurveAtTime(curves[index], when, duration);
-    env.connect(output);
+/** Semente do ruído de cada peça modelada (= backend _MODEL_SEEDS). */
+export const MODEL_SEEDS = Object.freeze({ kick: 3, snare: 1, hihat: 2, hihat_open: 11 });
+
+/** Passa-faixa biquad (fórmula do BiquadFilterNode, ganho 0 dB no centro), forma direta II transposta como o lfilter. */
+function bandpassInPlace(signal, freq, q, sampleRate) {
+  const w0 = (2 * Math.PI * freq) / sampleRate;
+  const alpha = Math.sin(w0) / (2 * q);
+  const a0 = 1 + alpha;
+  const b0 = alpha / a0;
+  const b2 = -alpha / a0;
+  const a1 = (-2 * Math.cos(w0)) / a0;
+  const a2 = (1 - alpha) / a0;
+  let z1 = 0;
+  let z2 = 0;
+  for (let i = 0; i < signal.length; i += 1) {
+    const x = signal[i];
+    const y = b0 * x + z1;
+    z1 = -a1 * y + z2;
+    z2 = b2 * x - a2 * y;
+    signal[i] = y;
+  }
+}
+
+/**
+ * Amostras de uma peça modelada, calculadas UMA vez: todo golpe toca exatamente a mesma amostra
+ * (som determinístico) e igual à do servidor (backend _modeled, conferido pelos testes de paridade).
+ */
+export function renderModeledPiece(id, sampleRate) {
+  const { duration, gain, parts } = DRUM_MODELS[id];
+  const n = Math.floor(duration * sampleRate);
+  const noise = seededNoise(n, MODEL_SEEDS[id]);
+  const out = new Float64Array(n);
+  const band = new Float64Array(n);
+  for (const part of parts) {
+    const env = part[part.length - 1];
     if (part[0] === 'band') {
-      if (!noise) {
-        noise = noiseSource(ctx, noiseBuffer);
-        noise.loop = true; // o chimbal aberto passa do tamanho do buffer de ruído
-        sources.push(noise);
+      band.set(noise);
+      bandpassInPlace(band, part[1], part[2], sampleRate);
+      bandpassInPlace(band, part[1], part[2], sampleRate);
+      for (let i = 0; i < n; i += 1) out[i] += band[i] * drumEnvelope(env, i / sampleRate);
+    } else if (part[0] === 'glide') {
+      const [, from, to, glide] = part;
+      let phase = 0;
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sampleRate;
+        phase += (t < glide ? from * (to / from) ** (t / glide) : to) / sampleRate;
+        out[i] += Math.sin(2 * Math.PI * phase) * drumEnvelope(env, t);
       }
-      let node = noise;
-      for (let k = 0; k < 2; k += 1) {
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = part[1];
-        filter.Q.value = part[2];
-        node = node.connect(filter);
-      }
-      node.connect(env);
     } else {
-      const osc = oscillator(ctx, 'sine', part[1]);
-      if (part[0] === 'glide') {
-        osc.frequency.setValueAtTime(part[1], when);
-        osc.frequency.exponentialRampToValueAtTime(part[2], when + part[3]);
+      for (let i = 0; i < n; i += 1) {
+        const t = i / sampleRate;
+        out[i] += Math.sin(2 * Math.PI * part[1] * t) * drumEnvelope(env, t);
       }
-      osc.connect(env);
-      sources.push(osc);
     }
-  });
-  return { output, sources, endTime: when + duration + 0.01 };
+  }
+  const samples = new Float32Array(n);
+  for (let i = 0; i < n; i += 1) samples[i] = out[i] * gain;
+  // Termina exatamente em zero (5 ms de fade, como o _fade_tail do servidor).
+  const fade = Math.min(n, Math.max(1, Math.floor(0.005 * sampleRate)));
+  for (let k = 0; k < fade; k += 1) samples[n - fade + k] *= fade === 1 ? 0 : 1 - k / (fade - 1);
+  return samples;
+}
+
+const modeledBuffers = new WeakMap(); // contexto de áudio → (peça → AudioBuffer)
+
+function modeledBuffer(ctx, id) {
+  if (!modeledBuffers.has(ctx)) modeledBuffers.set(ctx, new Map());
+  const cache = modeledBuffers.get(ctx);
+  if (!cache.has(id)) {
+    const samples = renderModeledPiece(id, ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    cache.set(id, buffer);
+  }
+  return cache.get(id);
+}
+
+/** Pré-calcula as peças modeladas (uma por tarefa, sem travar a tela) para o 1º golpe não atrasar. */
+export function prepareDrums(ctx) {
+  Object.keys(DRUM_MODELS).forEach((id, i) => setTimeout(() => modeledBuffer(ctx, id), 50 * (i + 1)));
+}
+
+function modeled(ctx, when, id) {
+  const buffer = modeledBuffer(ctx, id);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const output = ctx.createGain();
+  source.connect(output);
+  return { output, sources: [source], endTime: when + buffer.duration + 0.01 };
 }
 
 /**
@@ -343,7 +388,7 @@ function ping(ctx, when, noiseBuffer, { partials, decay, noise = 0, noiseCutoff 
 /** Bateria: cada tecla do kit é uma peça (ver DRUM_PIECES). Sons one-shot. */
 export function drums(ctx, { midi, when }, { noiseBuffer }) {
   const id = drumPieceForMidi(midi)?.id;
-  if (DRUM_MODELS[id]) return modeled(ctx, when, noiseBuffer, id);
+  if (DRUM_MODELS[id]) return modeled(ctx, when, id);
   if (TOMS[id]) return tom(ctx, when, noiseBuffer, TOMS[id]);
   if (CYMBALS[id]) return cymbal(ctx, when, noiseBuffer, CYMBALS[id]);
   if (PINGS[id]) return ping(ctx, when, noiseBuffer, PINGS[id]);

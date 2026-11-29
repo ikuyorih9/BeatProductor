@@ -33,11 +33,44 @@ class Event:
     gain: float = 1.0
 
 
-def render_pass(events: Iterable[Event], length: float, sr: int = SAMPLE_RATE) -> np.ndarray:
-    """Renderiza uma passada do padrão. O array pode ser maior que `length` (caudas)."""
+#: Fade (s) de uma peça da bateria cortada por um golpe novo: termina quando o golpe novo começa, que
+#: assim soa limpo, sem a cauda do anterior por cima (= frontend CHOKE_FADE).
+CHOKE_FADE = 0.005
+
+
+def choke_group(midi: int) -> str:
+    """Bater de novo numa peça corta a que ainda soa, como numa bateria eletrônica; o chimbal fechado
+    e o aberto são a mesma peça (um corta o outro, como no chimbal de verdade). = frontend chokeGroup."""
+    piece = drum_piece_for_midi(midi)
+    return "hihat" if piece in ("hihat", "hihat_open") else piece
+
+
+def _choke_points(events: list[tuple[int, int, str]], pattern_samples: int, wrap: bool) -> dict[int, int]:
+    """Para cada golpe (índice), a amostra em que o próximo golpe do mesmo grupo o corta.
+    `wrap`: o padrão se repete depois, então o 1º golpe de cada grupo na volta seguinte também corta."""
+    by_group: dict[str, list[tuple[int, int]]] = {}
+    for index, start, group in events:
+        by_group.setdefault(group, []).append((start, index))
+    cuts = {}
+    for hits in by_group.values():
+        hits.sort()
+        starts = [start for start, _ in hits]
+        for start, index in hits:
+            later = [s for s in starts if s > start]
+            if later:
+                cuts[index] = later[0]
+            elif wrap:
+                cuts[index] = starts[0] + pattern_samples
+    return cuts
+
+
+def render_pass(events: Iterable[Event], length: float, sr: int = SAMPLE_RATE, wrap: bool = False) -> np.ndarray:
+    """Renderiza uma passada do padrão. O array pode ser maior que `length` (caudas).
+    `wrap`: a passada é seguida por outra (loop): as caudas da bateria são cortadas pela volta seguinte."""
     pattern_samples = int(round(length * sr))
     rendered: list[tuple[int, np.ndarray, float]] = []
     cache: dict[tuple[str, int, int], np.ndarray] = {}
+    drum_hits: list[tuple[int, int, str]] = []
     end = pattern_samples
 
     for event in events:
@@ -47,10 +80,23 @@ def render_pass(events: Iterable[Event], length: float, sr: int = SAMPLE_RATE) -
         if key not in cache:
             cache[key] = render_note(event.instrument, midi, duration_samples / sr, sr)
         start = int(round(event.time * sr))
-        voice = cache[key]
-        rendered.append((start, voice, _scale(event.instrument, midi, event.gain)))
-        end = max(end, start + len(voice))
+        if event.instrument == "drums":
+            drum_hits.append((len(rendered), start, choke_group(midi)))
+        rendered.append((start, cache[key], _scale(event.instrument, midi, event.gain)))
 
+    fade = max(1, int(round(CHOKE_FADE * sr)))
+    for index, cut in _choke_points(drum_hits, pattern_samples, wrap).items():
+        start, voice, scale = rendered[index]
+        keep = cut - start
+        if keep >= len(voice):
+            continue
+        choked = voice[:keep].copy()
+        ramp = min(fade, keep)
+        choked[keep - ramp:] *= (1.0 - np.arange(ramp) / ramp).astype(np.float32)
+        rendered[index] = (start, choked, scale)
+
+    for start, voice, _ in rendered:
+        end = max(end, start + len(voice))
     buffer = np.zeros(end, dtype=np.float32)
     for start, voice, scale in rendered:
         if scale > 0:
@@ -75,14 +121,18 @@ def render_sequence(events: Iterable[Event], length: float, repetitions: int = 1
     if repetitions < 1:
         raise ValueError("repetitions deve ser >= 1")
 
-    one_pass = render_pass(events, length, sr)
+    events = list(events)
+    last_pass = render_pass(events, length, sr)
+    # As voltas que têm outra depois: a bateria é cortada pelos golpes da volta seguinte (como no navegador).
+    looped_pass = render_pass(events, length, sr, wrap=True) if repetitions > 1 else last_pass
     pattern_samples = int(round(length * sr))
     musical_end = pattern_samples * repetitions
-    total = max(musical_end, pattern_samples * (repetitions - 1) + len(one_pass))
+    total = max(musical_end, pattern_samples * (repetitions - 1) + len(last_pass), len(looped_pass))
 
     output = np.zeros(total, dtype=np.float32)
     for rep in range(repetitions):
         offset = rep * pattern_samples
+        one_pass = last_pass if rep == repetitions - 1 else looped_pass
         output[offset:offset + len(one_pass)] += one_pass
 
     output = _trim_tail(output, musical_end, int(MAX_TAIL_SECONDS * sr))

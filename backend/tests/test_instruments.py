@@ -177,3 +177,28 @@ def test_bass_is_dark_and_sustains_like_the_reference_b1():
         return spectrum[(freqs > k * 61.7 * 0.97) & (freqs < k * 61.7 * 1.03)].max()
     assert abs(20 * np.log10(harmonic(0.05, 2) / harmonic(0.05, 1))) < 2
     assert -14 < 20 * np.log10(harmonic(2.0, 2) / harmonic(2.0, 1)) < -8
+
+
+#: Amostras de referência das peças modeladas a 44,1 kHz — as MESMAS de frontend/tests/drums.test.js:
+#: navegador e servidor calculam o mesmo som, amostra por amostra.
+MODELED_REFERENCE = {
+    62: (39249, ((10, -0.029225), (441, -0.107408), (4410, -0.04856), (19624, -0.00719))),
+    63: (42336, ((10, 0.02558), (441, -0.194926), (4410, 0.022577), (21168, 0.003788))),
+    64: (33957, ((10, -0.003379), (441, -0.012621), (4410, -0.001672), (16978, -0.000653))),
+    74: (91728, ((10, 0.00909), (441, 0.029963), (4410, -0.077034), (45864, 0.007908))),
+}
+
+
+@pytest.mark.parametrize("midi", list(MODELED_REFERENCE))
+def test_modeled_pieces_match_the_browser_sample_by_sample(midi):
+    length, samples = MODELED_REFERENCE[midi]
+    voice = render_note("drums", midi, 0.1, 44_100)
+    assert len(voice) == length
+    for index, value in samples:
+        assert voice[index] == pytest.approx(value, abs=2e-6)
+
+
+def test_seeded_noise_is_the_browser_mulberry32():
+    from app.audio.instruments import seeded_noise
+
+    np.testing.assert_allclose(seeded_noise(3, 1), [0.2541478811763227, -0.994528557639569, 0.05489407991990447], atol=1e-15)

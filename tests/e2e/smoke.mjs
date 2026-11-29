@@ -861,6 +861,44 @@ if (await evaluate('typeof window.__beatProductor.audio === "object"')) {
     assert.ok(result.drums100 - result.drums50 > 7, `50% deveria atenuar bem: ${info}`);
   });
 
+  await check('áudio: bater várias vezes na mesma peça dá SEMPRE o mesmo som (motor real: corte, alinhamento, compressor)', async () => {
+    const result = await evaluate(`(async () => {
+      const { AudioEngine } = await import('./js/audio/engine.js');
+      const sr = 48000;
+      const out = {};
+      for (const [id, midi] of [['kick', 62], ['snare', 63], ['hihat', 64], ['hihat_open', 74]]) {
+        for (const bypass of [true, false]) {
+          const ctx = new OfflineAudioContext(1, sr * 8, sr);
+          const engine = new AudioEngine(ctx);
+          if (bypass) { engine.master.disconnect(); engine.master.connect(ctx.destination); }
+          // Cliques rápidos (a cauda do anterior ainda soando) e em frações de amostra, como no play.
+          const times = [0.5, 0.9 + 0.37 / sr, 1.3 + 0.71 / sr, 1.75, 5.5];
+          for (const t of times) engine.playNote({ instrument: 'drums', midi, when: t, duration: 0.1 });
+          const data = (await ctx.startRendering()).getChannelData(0);
+          const n = Math.round(0.35 * sr);
+          const hit = (t) => data.subarray(Math.round(t * sr), Math.round(t * sr) + n);
+          const ref = hit(times[4]); // golpe isolado
+          out[id + (bypass ? ':voz' : ':saida')] = times.slice(0, 4).map((t) => {
+            const h = hit(t); let e = 0, s = 0, p = 0;
+            for (let i = 0; i < n; i += 1) { e += (h[i] - ref[i]) ** 2; s += ref[i] ** 2; p += h[i] ** 2; }
+            return bypass ? 10 * Math.log10(e / s + 1e-30) : 10 * Math.log10(p / s);
+          });
+        }
+      }
+      return out;
+    })()`);
+    const info = JSON.stringify(result);
+    for (const [key, values] of Object.entries(result)) {
+      if (key.endsWith(':voz')) {
+        // Antes do compressor, cada golpe é IGUAL ao isolado, amostra por amostra (o anterior é cortado).
+        values.forEach((d, i) => assert.ok(d < -100, `${key}: golpe ${i + 1} difere ${d.toFixed(1)} dB: ${info}`));
+      } else {
+        // Na saída, o compressor varia o volume em menos de 0,1 dB (inaudível).
+        values.forEach((d, i) => assert.ok(Math.abs(d) < 0.1, `${key}: golpe ${i + 1} com ${d.toFixed(2)} dB: ${info}`));
+      }
+    }
+  });
+
   await check('áudio: clicar numa tecla toca a pré-escuta', async () => {
     const before = await evaluate('window.__beatProductor.audio.stats.previews');
     await clickElement('#piano-keys .key:nth-child(20)'); // chimbal, E4 (a bateria está selecionada)

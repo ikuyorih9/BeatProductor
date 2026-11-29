@@ -231,3 +231,34 @@ test('index.html espera a mesma versão do frontend que o config.js declara', as
   assert.ok(match, 'index.html sem APP_BUILD');
   assert.equal(Number(match[1]), APP_BUILD);
 });
+
+// Amostras de referência das peças modeladas a 44,1 kHz — as MESMAS de backend/tests/test_instruments.py.
+const MODELED_REFERENCE = {
+  kick: [39249, [[10, -0.029225], [441, -0.107408], [4410, -0.04856], [19624, -0.00719]]],
+  snare: [42336, [[10, 0.02558], [441, -0.194926], [4410, 0.022577], [21168, 0.003788]]],
+  hihat: [33957, [[10, -0.003379], [441, -0.012621], [4410, -0.001672], [16978, -0.000653]]],
+  hihat_open: [91728, [[10, 0.00909], [441, 0.029963], [4410, -0.077034], [45864, 0.007908]]],
+};
+
+test('bumbo, caixa e chimbais: o navegador calcula as mesmas amostras do servidor', async () => {
+  const { renderModeledPiece } = await import('../js/audio/instruments.js');
+  for (const [id, [length, samples]] of Object.entries(MODELED_REFERENCE)) {
+    const voice = renderModeledPiece(id, 44100);
+    assert.equal(voice.length, length, id);
+    for (const [index, value] of samples) assert.ok(Math.abs(voice[index] - value) < 2e-6, `${id}[${index}] = ${voice[index]}`);
+  }
+});
+
+test('som determinístico: a mesma peça sai igual toda vez (ruído com semente)', async () => {
+  const { renderModeledPiece, seededNoise } = await import('../js/audio/instruments.js');
+  assert.deepEqual([...seededNoise(3, 1)], [0.2541478811763227, -0.994528557639569, 0.05489407991990447]);
+  for (const id of ['kick', 'hihat']) assert.deepEqual(renderModeledPiece(id, 48000), renderModeledPiece(id, 48000));
+});
+
+test('grupo de corte: o chimbal fechado e o aberto se cortam; as outras peças, cada uma a si mesma', async () => {
+  const { chokeGroup } = await import('../js/audio/engine.js');
+  const group = (id) => chokeGroup(DRUM_PIECES.find((p) => p.id === id));
+  assert.equal(group('hihat'), group('hihat_open'));
+  assert.notEqual(group('kick'), group('snare'));
+  assert.equal(group('kick'), 'kick');
+});
