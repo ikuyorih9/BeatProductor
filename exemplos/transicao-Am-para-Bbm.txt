@@ -1,0 +1,88 @@
+# Beat Productor — 3 jeitos de ir de Am para Bbm (só piano, 1 acorde por compasso)
+# Opção A: compassos 1–4 · Opção B: 6–9 · Opção C: 11–14 (compassos 5 e 10 = respiro)
+# Baixo na 1ª nota de cada acorde; as outras 3 vozes andam no máximo 1 tom.
+
+[projeto]
+versao      = 4
+bpm         = 108
+compasso    = 3/4
+compassos   = 15
+divisao     = 1/8
+loop        = nao
+repeticoes  = 1
+instrumento = piano
+
+[volume]
+piano   = 100
+bateria = 100
+baixo   = 100
+lofi    = 100
+lead    = 100
+
+[piano]
+
+# ===== Opção A — acorde pivô:   Am → F → F7 → Bbm
+# Am
+1.1         A3    3
+1.1         C4    3
+1.1         E4    3
+1.1         A4    3
+# F
+2.1         F3    3
+2.1         C4    3
+2.1         F4    3
+2.1         A4    3
+# F7
+3.1         F3    3
+3.1         C4    3
+3.1         Eb4   3
+3.1         A4    3
+# Bbm
+4.1         Bb3   3
+4.1         Db4   3
+4.1         F4    3
+4.1         Bb4   3
+
+# ===== Opção B — napolitano:    Am → Bb → F7 → Bbm
+# Am
+6.1         A3    3
+6.1         C4    3
+6.1         E4    3
+6.1         A4    3
+# Bb
+7.1         Bb3   3
+7.1         D4    3
+7.1         F4    3
+7.1         Bb4   3
+# F7
+8.1         F3    3
+8.1         C4    3
+8.1         Eb4   3
+8.1         A4    3
+# Bbm
+9.1         Bb3   3
+9.1         Db4   3
+9.1         F4    3
+9.1         Bb4   3
+
+# ===== Opção C — maior→menor:   Am → F → Bb → Bbm
+# Am
+11.1        A3    3
+11.1        C4    3
+11.1        E4    3
+11.1        A4    3
+# F
+12.1        F3    3
+12.1        C4    3
+12.1        F4    3
+12.1        A4    3
+# Bb
+13.1        Bb3   3
+13.1        D4    3
+13.1        F4    3
+13.1        Bb4   3
+# Bbm
+14.1        Bb3   3
+14.1        Db4   3
+14.1        F4    3
+14.1        Bb4   3
