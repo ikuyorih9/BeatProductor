@@ -98,6 +98,24 @@ scripts/run.sh
 
 Abra **http://127.0.0.1:8000**. Na primeira execução o script cria o `.venv` e instala as dependências.
 
+### Servidor em Docker: atualizar para a versão nova
+
+Na pasta do repositório, no servidor, um comando faz `git pull`, gera a imagem e recria o container:
+
+```bash
+# Linux / macOS / Git Bash
+scripts/update-docker.sh                 # container "beatproductor", mesma porta de antes (ou 7860)
+scripts/update-docker.sh --name meu-beat --port 8080
+```
+
+```powershell
+# Windows (Docker Desktop)
+powershell -ExecutionPolicy Bypass -File scripts\update-docker.ps1 [-Name meu-beat] [-Port 8080]
+```
+
+O container antigo só sai depois que a imagem nova compila, então, se o build falhar, o servidor continua no ar.
+No fim, o script espera o `/api/health` responder.
+
 ### Primeiros passos
 
 1. Escolha um **Instrumento** e clique no grid para criar notas. Arraste para fazer notas longas.
