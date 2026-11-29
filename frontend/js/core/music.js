@@ -120,6 +120,17 @@ export function migrateDrumItems(items, mapMidi) {
 }
 
 /**
+ * Projetos de antes do chimbal aberto (salvo até a v5 / arquivo de texto até a v4) tinham um só
+ * chimbal: qualquer nota na tecla do chimbal aberto vira chimbal fechado (sem sobreposições).
+ */
+export function migrateSingleHihat(items) {
+  const closed = DRUM_BY_ID.get('hihat').midi;
+  const open = DRUM_BY_ID.get('hihat_open').midi;
+  if (!items.some((item) => item?.instrument === 'drums' && item.midi === open)) return items;
+  return migrateDrumItems(items, (midi) => (midi === open ? closed : midi));
+}
+
+/**
  * Baixo de projetos anteriores (salvo v4 / arquivo de texto v3), que soava UMA oitava abaixo da tecla:
  * agora soa duas, então a nota sobe uma oitava no grid e continua soando igual. Notas que passariam do
  * topo do grid (soavam acima de B3, fora do alcance do baixo) são descartadas.

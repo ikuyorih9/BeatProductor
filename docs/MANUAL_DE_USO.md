@@ -76,11 +76,11 @@ Quando aparecer *"Beat Productor rodando em http://127.0.0.1:8000"*, abra esse e
 
 ## 2. Seu primeiro beat em 2 minutos
 
-1. Em **Instrumento**, escolha **Bateria**. O kit fica no meio do grid, e a tela se centraliza nele: as 17 teclas mostram *Bumbo*, *Caixa*,
-   *Chimbal*… e as outras ficam riscadas (desativadas).
+1. Em **Instrumento**, escolha **Bateria**. O kit fica no meio do grid, e a tela se centraliza nele: as 18 teclas mostram *Bumbo*, *Caixa*,
+   *Chimbal fechado*… e as outras ficam riscadas (desativadas).
 2. Na linha **Bumbo** (D4, a de baixo do kit), clique na 1ª célula de cada compasso e na 3ª batida.
 3. Na linha **Caixa** logo acima (D#4), clique na 2ª e na 4ª batida de cada compasso.
-4. Na linha **Chimbal** (E4), clique em células alternadas para um ritmo constante. Um **Prato de ataque** (A4) na
+4. Na linha **Chimbal fechado** (E4), clique em células alternadas para um ritmo constante. Um **Prato de ataque** (A4) na
    1ª célula marca o começo.
 5. Troque para **Piano Acústico** e **arraste** na horizontal para criar notas longas (um acorde: C4, E4, G4).
 6. Aperte **▶ PLAY** (ou **Espaço**). Ajuste o **BPM** enquanto toca, se quiser.
@@ -221,18 +221,19 @@ Com notas selecionadas:
 | Instrumento | Timbre | Duração da nota |
 |---|---|---|
 | **Piano Acústico** | Percussivo, decai naturalmente (mais rápido nos agudos) | Soltar antes encurta; notas longas deixam o som decair |
-| **Bateria** | 17 peças: bumbo, caixa, chimbal, surdo, 2 tons, ride, prato de ataque, splash, china, stack, bell, octobans, rototons, cowbell, jam block e pandeirola (ver 4.6) | Ignorada (som *one-shot*) |
+| **Bateria** | 18 peças: bumbo, caixa, chimbal fechado, chimbal aberto, surdo, 2 tons, ride, prato de ataque, splash, china, stack, bell, octobans, rototons, cowbell, jam block e pandeirola (ver 4.6) | Ignorada (som *one-shot*) |
 | **Baixo** | **Baixo elétrico de 4 cordas** (bass guitar), tocado com o dedo. O timbre foi **medido de uma gravação real** de baixo: som grave e escuro, ataque macio e sustentação longa. **Soa duas oitavas abaixo da tecla**: a tecla **E3 soa E1** (41 Hz, a corda Mi solta, a nota mais grave de um baixo de 4 cordas) e a B5 soa B3. As 4 teclas abaixo do E3 (C3 a D#3) ficam **riscadas** no baixo, porque estão abaixo da corda mais grave. A dica de cada tecla mostra a nota real. Ao escolher o baixo, a tela desce até as teclas graves | Sustenta enquanto durar a nota (a corda vai perdendo força) |
 | **Lofi Synth** | Abafado e quente, com leve vibrato | Sustenta enquanto durar a nota |
 | **Lead Synth** | Brilhante (dente-de-serra), para melodias | Sustenta enquanto durar a nota |
 
 ### 4.6 Bateria
 
-Com **Bateria** selecionada, só as **17 teclas do kit** (A3 a C#5, no **centro** do grid) ficam ativas, e a tela
+Com **Bateria** selecionada, só as **18 teclas do kit** (A3 a D5, no **centro** do grid) ficam ativas, e a tela
 rola para deixá-las no meio. Cada tecla é uma peça — pratos em cima, tambores no meio, percussão embaixo:
 
 | Tecla | Peça | Som |
 |---|---|---|
+| D5  | **Chimbal aberto** | Chiado metálico longo (soa ~2 s até sumir); modelado de uma gravação real |
 | C#5 | **Bell** | O sino (cúpula) do prato: "plim" metálico e longo |
 | C5  | **Stack** | Pratos empilhados: seco, áspero e bem curto |
 | B4  | **China** | Prato "sujo", mais grave e agressivo |
@@ -242,16 +243,16 @@ rola para deixá-las no meio. Cada tecla é uma peça — pratos em cima, tambor
 | G4  | **Tom 1** | Tom agudo |
 | F#4 | **Tom 2** | Tom médio |
 | F4  | **Surdo** | Tom grave |
-| E4  | **Chimbal** | Chimbal de rock: metálico, com cauda curta e eco de sala |
-| D#4 | **Caixa** | |
-| D4  | **Bumbo** | Bumbo de rock: grave, encorpado e longo, com eco de sala; o "knock" médio o mantém audível até em alto-falante de notebook |
+| E4  | **Chimbal fechado** | "Tss" brilhante e metálico, com cauda natural (~0,8 s); modelado de uma gravação real |
+| D#4 | **Caixa** | Corpo em ~166 Hz e esteira encorpada, soando ~1 s; modelada de uma gravação real |
+| D4  | **Bumbo** | Bumbo de rock grave e encorpado (cai de 100 para ~37 Hz e ressoa em 60 Hz, ~0,9 s), com a batida do pedal; modelado de uma gravação real |
 | C#4 | **Octobans** | Tons estreitos e agudos, curtos |
 | C4  | **Rototons** | Tons sem casco, com a afinação "caindo" bem audível |
 | B3  | **Cowbell** | Campana metálica |
 | A#3 | **Jam block** | Bloco de plástico: estalo seco e agudo |
 | A3  | **Pandeirola** | Platinelas: chiado metálico curto |
 
-- As outras 19 teclas (10 acima e 9 abaixo do kit) ficam **riscadas**: não tocam, não recebem notas nem pausas, e a seleção não pode ser
+- As outras 18 teclas (9 acima e 9 abaixo do kit) ficam **riscadas**: não tocam, não recebem notas nem pausas, e a seleção não pode ser
   arrastada (nem movida com as setas) para fora do kit. Ao colar na bateria notas copiadas de outras alturas, as
   que caem fora do kit ficam de fora (o app avisa).
 - Os outros instrumentos continuam com as 3 oitavas inteiras.
@@ -259,6 +260,11 @@ rola para deixá-las no meio. Cada tecla é uma peça — pratos em cima, tambor
   salvo no navegador quanto um arquivo `versao = 1` importado: cada nota vai para a tecla da mesma peça no kit
   novo (o antigo *hi-hat aberto* vira *chimbal*). Projetos com o kit embaixo (C3 a G3, arquivo `versao = 2`)
   sobem para D4 a A4 do mesmo jeito. Nomes de peça (`bumbo`, `caixa`…) nunca precisam de conversão.
+- **Chimbal fechado e aberto:** antes havia um só chimbal (E4). Ele continua na mesma tecla como **chimbal
+  fechado**, e o **chimbal aberto** entrou na ponta de cima do kit (D5). Proteção para o que já existia: em um
+  projeto salvo no navegador antes desta versão, ou em um arquivo de texto até a `versao = 4`, **todo chimbal é
+  lido como chimbal fechado** — inclusive se o arquivo escrevia `chimbal-aberto` (o app avisa). Nos arquivos novos
+  (`versao = 5`), `chimbal` é o fechado e `chimbal-aberto` é o aberto.
 - As 9 peças novas entraram **em volta** do kit anterior: bumbo … prato de ataque continuam nas mesmas teclas
   (D4 a A4), então nenhum projeto precisou ser convertido.
 
@@ -385,7 +391,7 @@ Cada nota é uma linha **`posição  nota  duração  [pausa]`**, separadas por 
 | Coluna | Formato | Exemplos |
 |---|---|---|
 | **posição** | `compasso.tempo`, com fração opcional do tempo depois de `+` | `1.1` (início) · `2.3` (3º tempo do 2º compasso) · `1.2+1/2` (meio do 2º tempo) |
-| **nota** | Nome científico, com `#` ou `b` | `C4` (dó central) · `F#3` · `Bb4`. Faixa: C3 a B5. Na **bateria**, só A3 a C#5, ou o nome da peça: `bumbo`, `caixa`, `chimbal`, `surdo`, `tom-2`, `tom-1`, `ride`, `ataque`, `splash`, `china`, `stack`, `bell`, `octobans`, `rototons`, `cowbell`, `jam-block`, `pandeirola`. |
+| **nota** | Nome científico, com `#` ou `b` | `C4` (dó central) · `F#3` · `Bb4`. Faixa: C3 a B5. Na **bateria**, só A3 a D5, ou o nome da peça: `bumbo`, `caixa`, `chimbal` (fechado), `chimbal-aberto`, `surdo`, `tom-2`, `tom-1`, `ride`, `ataque`, `splash`, `china`, `stack`, `bell`, `octobans`, `rototons`, `cowbell`, `jam-block`, `pandeirola`. |
 | **duração** | Em **tempos** do compasso: inteiro, fração, misto ou decimal | `1` · `2` · `1/2` · `1+1/2` · `1.5` · `1/3` (tercina) |
 | **pausa** | Opcional, no fim | Torna a linha uma pausa (bloco branco). Forma curta: `2.1  pausa  3`. |
 

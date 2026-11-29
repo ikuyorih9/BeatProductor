@@ -32,11 +32,14 @@ import { divisionFitsMeter, lengthInTicks, meterInfo } from './timing.js';
  * Versões do arquivo:
  *   1 — bateria com 4 peças repetidas em todas as teclas (C bumbo, C# caixa, D/D# chimbal…);
  *   2 — bateria com 8 peças em teclas fixas embaixo do grid, C3 a G3;
- *   3 — o kit de 8 peças no centro do grid, D4 a A4 (ver DRUM_PIECES).
- * Arquivos antigos são migrados. Arquivo sem "versao" é lido como a versão atual. Nomes de peça
+ *   3 — o kit de 8 peças no centro do grid, D4 a A4 (ver DRUM_PIECES);
+ *   4 — o baixo passou a soar duas oitavas abaixo da tecla;
+ *   5 — o chimbal foi separado em chimbal fechado (E4) e chimbal aberto (D5).
+ * Arquivos antigos são migrados. Até a v4 só existia um chimbal: TODO chimbal de um arquivo antigo
+ * (inclusive escrito "chimbal-aberto") é lido como chimbal fechado, que é como ele soava. Arquivo sem "versao" é lido como a versão atual. Nomes de peça
  * (bumbo, caixa…) valem em qualquer versão e nunca são convertidos.
  */
-export const FILE_FORMAT_VERSION = 4;
+export const FILE_FORMAT_VERSION = 5;
 
 /** Conversão das notas de bateria escritas como nota (C3, D#4…) em arquivos de versões antigas. */
 const DRUM_MIGRATION = Object.freeze({ 1: migrateLegacyDrumMidi, 2: migrateBottomKitMidi });
@@ -50,7 +53,8 @@ const INSTRUMENT_OF_SECTION = Object.freeze({
 const ALIASES_BY_PIECE = Object.freeze({
   kick: ['bumbo', 'kick'],
   snare: ['caixa', 'snare'],
-  hihat: ['chimbal', 'hihat', 'chimbal-fechado', 'hihat-fechado', 'chimbal-aberto', 'hihat-aberto'],
+  hihat: ['chimbal', 'hihat', 'chimbal-fechado', 'hihat-fechado'],
+  hihat_open: ['chimbal-aberto', 'hihat-aberto', 'open-hihat'],
   floor_tom: ['surdo', 'floor-tom'],
   tom2: ['tom-2', 'tom2'],
   tom1: ['tom-1', 'tom1'],
@@ -69,8 +73,10 @@ const ALIASES_BY_PIECE = Object.freeze({
 const DRUM_ALIASES = Object.freeze(Object.fromEntries(
   DRUM_PIECES.flatMap((piece) => ALIASES_BY_PIECE[piece.id].map((alias) => [alias, piece.midi])),
 ));
-const DRUM_ALIAS_HINT = 'bumbo, caixa, chimbal, surdo, tom-2, tom-1, ride, ataque, splash, china, stack, bell, octobans, rototons, cowbell, jam-block, pandeirola';
+const DRUM_ALIAS_HINT = 'bumbo, caixa, chimbal, chimbal-aberto, surdo, tom-2, tom-1, ride, ataque, splash, china, stack, bell, octobans, rototons, cowbell, jam-block, pandeirola';
 const DEFAULT_REST_MIDI = 60;
+const HIHAT_CLOSED_MIDI = DRUM_PIECES.find((piece) => piece.id === 'hihat').midi;
+const HIHAT_OPEN_MIDI = DRUM_PIECES.find((piece) => piece.id === 'hihat_open').midi;
 const MAX_ERRORS = 8;
 
 // ---------------------------------------------------------------- frações exatas
@@ -318,6 +324,7 @@ export function parseProjectFile(text) {
   const version = settings[VERSION_KEY] ?? FILE_FORMAT_VERSION;
   delete settings[VERSION_KEY];
   const migrateDrum = DRUM_MIGRATION[version] ?? null;
+  let oldOpenHihats = 0;
 
   // 2ª passada: as notas, com o compasso já conhecido.
   const { beatTicks } = meterInfo(settings.meter);
@@ -347,6 +354,11 @@ export function parseProjectFile(text) {
         let midi = parseNoteName(parts[1], instrument);
         const isAlias = instrument === 'drums' && Object.hasOwn(DRUM_ALIASES, normalizeKey(parts[1]));
         if (instrument === 'drums' && migrateDrum && !isAlias) midi = migrateDrum(midi);
+        // Até a v4 havia um só chimbal: qualquer chimbal de arquivo antigo é o fechado.
+        if (instrument === 'drums' && version <= 4 && midi === HIHAT_OPEN_MIDI) {
+          midi = HIHAT_CLOSED_MIDI;
+          oldOpenHihats += 1;
+        }
         if (midi < LOWEST_MIDI || midi > HIGHEST_MIDI) {
           throw new Error(`nota ${parts[1]} fora da faixa do grid (${midiToName(LOWEST_MIDI)} a ${midiToName(HIGHEST_MIDI)})`);
         }
@@ -384,6 +396,9 @@ export function parseProjectFile(text) {
     notices.push(version === 1
       ? 'bateria de um arquivo antigo convertida para o kit novo (chimbal aberto virou chimbal)'
       : `bateria de um arquivo antigo movida para as teclas atuais do kit (${midiToName(DRUM_LOWEST_MIDI)} a ${midiToName(DRUM_HIGHEST_MIDI)})`);
+  }
+  if (oldOpenHihats > 0) {
+    notices.push(`${oldOpenHihats} chimbal(is) aberto(s) de um arquivo antigo (até a versão 4, antes de existir o chimbal aberto) tocam como chimbal fechado`);
   }
   if (version <= 3 && hadBass) {
     notices.push('baixo de um arquivo antigo subiu uma oitava no grid — o som continua o mesmo (o baixo agora soa duas oitavas abaixo da tecla)');

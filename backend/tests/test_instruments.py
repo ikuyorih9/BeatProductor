@@ -6,7 +6,7 @@ from app.core.config import SAMPLE_RATE
 from app.core.music import DRUM_KIT
 
 NOTES = [48, 60, 61, 62, 63, 71, 83]  # extremos da faixa e notas do meio
-DRUM_NOTES = list(DRUM_KIT)  # as 17 peças do kit (A3 a C#5)
+DRUM_NOTES = list(DRUM_KIT)  # as 18 peças do kit (A3 a D5)
 CASES = [(i, m) for i in SYNTHS if i != "drums" for m in NOTES] + [("drums", m) for m in DRUM_NOTES]
 #: Uma nota válida de cada instrumento (a bateria só aceita as teclas do kit).
 SAMPLE_NOTE = {"piano": 60, "drums": 62, "bass": 52, "lofi": 60, "lead": 60}
@@ -58,11 +58,35 @@ def test_the_8_drum_pieces_are_all_different():
 
 def test_cymbals_ring_longer_than_drums_and_toms_are_tuned_low_to_high():
     lengths = {DRUM_KIT[m]: len(render_note("drums", m, 0.1)) for m in DRUM_NOTES}
-    assert lengths["crash"] > lengths["ride"] > lengths["floor_tom"] > lengths["kick"]
+    assert lengths["crash"] > lengths["ride"] > lengths["floor_tom"]
     assert TOMS["floor_tom"]["end"] < TOMS["tom2"]["end"] < TOMS["tom1"]["end"]
 
 
-@pytest.mark.parametrize("midi", [48, 55, 56, 74, 83])
+def test_modeled_pieces_sustain_like_the_recordings():
+    """Bumbo, caixa e chimbais duram até sumir (não param secos): o aberto soa bem mais que o fechado."""
+    seconds = {DRUM_KIT[m]: len(render_note("drums", m, 0.1)) / SAMPLE_RATE for m in DRUM_NOTES}
+    assert seconds["kick"] > 0.8 and seconds["snare"] > 0.8
+    assert seconds["hihat_open"] > 2 * seconds["hihat"] > 1.4
+
+
+def _band_db(signal, low, high):
+    spectrum = np.abs(np.fft.rfft(signal)) ** 2
+    freqs = np.fft.rfftfreq(len(signal), 1 / SAMPLE_RATE)
+    return 10 * np.log10(spectrum[(freqs >= low) & (freqs < high)].sum())
+
+
+def test_modeled_pieces_have_the_recordings_character():
+    """Bumbo grave (quase tudo abaixo de 120 Hz), caixa com corpo em ~166 Hz, chimbais brilhantes."""
+    kick, snare, hat, hat_open = (render_note("drums", m, 0.1).astype(np.float64) for m in (62, 63, 64, 74))
+    assert _band_db(kick, 30, 120) - _band_db(kick, 120, 20000) > 10
+    snare_body = np.abs(np.fft.rfft(snare[: SAMPLE_RATE // 4]))
+    freqs = np.fft.rfftfreq(SAMPLE_RATE // 4 * 1, 1 / SAMPLE_RATE)
+    assert 150 < freqs[np.argmax(snare_body * (freqs < 1000))] < 180
+    for cymbal in (hat, hat_open):
+        assert _band_db(cymbal, 4000, 20000) - _band_db(cymbal, 20, 1000) > 6
+
+
+@pytest.mark.parametrize("midi", [48, 55, 56, 75, 83])
 def test_drum_note_outside_the_kit_is_rejected(midi):
     with pytest.raises(ValueError, match="não faz parte da bateria"):
         render_note("drums", midi, 0.1)

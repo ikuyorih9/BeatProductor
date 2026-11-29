@@ -1,4 +1,4 @@
-"""Síntese dos 5 instrumentos (a bateria com 17 peças) com NumPy/SciPy.
+"""Síntese dos 5 instrumentos (a bateria com 18 peças) com NumPy/SciPy.
 
 Cada função devolve um array mono ``float32`` com a nota completa,
 incluindo a cauda (release). Os parâmetros espelham
@@ -12,7 +12,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 import numpy as np
-from scipy.signal import butter, sosfilt
+from scipy.signal import butter, lfilter, sosfilt
 
 from ..core.config import SAMPLE_RATE
 from ..core.music import drum_piece_for_midi, midi_to_frequency
@@ -124,66 +124,119 @@ def _noise(n: int, seed: int) -> np.ndarray:
     return np.random.default_rng(seed).uniform(-1.0, 1.0, n)
 
 
-#: Reflexões da sala (atraso em s, nível): dão ao bumbo e ao chimbal o "eco" de uma bateria de rock
-#: gravada numa sala, em vez do golpe seco de beat eletrônico (= frontend ROOM_REFLECTIONS).
-ROOM_REFLECTIONS = ((0.017, 0.34), (0.029, 0.26), (0.043, 0.2), (0.061, 0.14), (0.087, 0.09), (0.121, 0.05))
-ROOM_TAIL = 0.13
+#: Bumbo, caixa, chimbal fechado e chimbal aberto MODELADOS de gravações reais de uma bateria de rock
+#: (ver docs/DIARIO_DE_CODIFICACAO.md, 2026-11-29). Cada peça é uma soma de componentes, e cada um
+#: tem o seu envelope ajustado por mínimos quadrados à gravação:
+#:   ("glide", de Hz, para Hz, s, env) — seno com queda de afinação exponencial (o corpo do bumbo);
+#:   ("tone", Hz, env)                  — seno (modos da pele);
+#:   ("band", Hz, Q, env)               — ruído branco por DOIS filtros passa-faixa iguais (biquad do
+#:                                        Web Audio, ganho 0 dB no centro): esteira, metal, batida.
+#: env = (nível, ataque s, sustentação s, fração rápida, queda rápida dB/s, queda lenta dB/s): sobe em
+#: linha reta até o nível, segura, e cai pela soma de duas exponenciais. Onde a gravação era cortada
+#: (caixa, chimbal aberto), a queda lenta continua até -60 dB: o som dura em vez de parar.
+#: `duration` = quando a peça chega a -60 dB. `gain` = calibração de volume (igual ao kit anterior).
+#: Espelha frontend DRUM_MODELS — as duas implementações fazem a mesma conta.
+DRUM_MODELS = {
+    "kick": {"gain": 1.0, "duration": 0.89, "parts": (
+        ("glide", 100, 37, 0.068, (0.6142, 0.005999, 0.09235, 0.9949, 472.6, 37.48)),
+        ("tone", 60, (0.08144, 0.006, 0.1447, 0.01877, 13180.0, 56.94)),
+        ("tone", 88, (0.07065, 0.006, 0.15, 0.887, 271.0, 30.0)),
+        ("band", 250, 2, (3.143, 0.001581, 0.004981, 0.8989, 560.6, 80.0)),
+        ("band", 400, 2, (0.5592, 0.002456, 0.003936, 0.9012, 423.9, 80.0)),
+        ("band", 700, 2, (0.3387, 0.003339, 0.002721, 0.9824, 245.3, 40.03)),
+        ("band", 1200, 2, (0.3703, 0.0008776, 0.003714, 0.9802, 208.0, 48.39)),
+        ("band", 2000, 2, (0.5382, 0.0002553, 0.008979, 0.8596, 986.7, 133.7)),
+        ("band", 3200, 2, (0.6246, 0.005567, 0.00693, 0.8874, 934.7, 135.0)),
+        ("band", 5000, 2, (0.5225, 0.0004775, 0.00307, 0.9062, 856.0, 133.8)),
+        ("band", 8000, 2, (0.03801, 0.0007451, 0.001397, 0.9856, 217.1, 30.0)),
+        ("band", 12000, 2, (0.002512, 0.0002026, 0.0002947, 0.9734, 215.2, 30.0)),
+    )},
+    "snare": {"gain": 0.447, "duration": 0.96, "parts": (
+        ("tone", 166, (0.911, 0.001756, 0.002371, 0.03341, 5861.0, 189.3)),
+        ("tone", 238, (0.03746, 0.001747, 0.15, 0.02454, 106.2, 45.98)),
+        ("band", 190, 12, (19.49, 0.006, 0.01, 0.0001234, 90.68, 86.36)),
+        ("band", 340, 6, (11.16, 0.006, 0.01, 0.8125, 498.1, 95.73)),
+        ("band", 463, 8, (4.19, 0.006, 0.01, 0.6042, 1857.0, 47.66)),
+        ("band", 700, 2.5, (1.12, 0.006, 0.01, 0.6565, 1464.0, 80.23)),
+        ("band", 1000, 2.5, (1.69, 0.0009682, 0.005225, 0.5766, 25860.0, 86.06)),
+        ("band", 1400, 2.5, (1.212, 0.0006148, 0.005007, 0.3866, 24730.0, 82.29)),
+        ("band", 2000, 2.5, (0.8243, 0.004165, 0.004946, 0.4146, 21970.0, 73.15)),
+        ("band", 2800, 2.5, (1.111, 0.005771, 0.004681, 0.5743, 18740.0, 64.76)),
+        ("band", 4000, 2.5, (0.5539, 0.0004543, 0.005007, 0.2802, 17300.0, 57.49)),
+        ("band", 5600, 2.5, (0.63, 0.0004537, 0.005, 0.3679, 15660.0, 52.03)),
+        ("band", 8000, 2.5, (0.7206, 0.0003831, 0.00432, 0.6453, 12850.0, 42.69)),
+        ("band", 11000, 2.5, (0.3029, 0.0002891, 0.003919, 0.4511, 12040.0, 40.0)),
+        ("band", 15000, 2.5, (0.101, 0.005809, 5.902e-08, 0.0003808, 12040.0, 40.0)),
+    )},
+    "hihat": {"gain": 0.163, "duration": 0.77, "parts": (
+        ("band", 300, 15, (1.391, 0.006, 0.01, 0.8343, 68.63, 30.0)),
+        ("band", 549, 15, (2.489, 0.006, 0.01, 0.9718, 110.8, 30.0)),
+        ("band", 603, 15, (1.604, 0.006, 0.01, 0.8783, 101.0, 30.0)),
+        ("band", 892, 15, (1.368, 0.006, 0.01, 0.9752, 155.2, 30.0)),
+        ("band", 1073, 15, (3.237, 0.006, 0.01, 0.9848, 138.3, 30.0)),
+        ("band", 1179, 15, (2.426, 0.006, 0.01, 0.9841, 161.8, 30.0)),
+        ("band", 1500, 2.5, (1.179, 0.0009305, 0.0002855, 0.9772, 168.9, 30.0)),
+        ("band", 2000, 2.5, (1.077, 0.002622, 0.003318, 0.962, 179.4, 30.0)),
+        ("band", 2800, 2.5, (1.333, 0.0004165, 0.002329, 0.9726, 178.2, 30.0)),
+        ("band", 4000, 2.5, (1.591, 0.002447, 0.003339, 0.9831, 249.2, 30.0)),
+        ("band", 5600, 2.5, (2.157, 0.006, 0.01, 0.9904, 318.0, 30.0)),
+        ("band", 8000, 2.5, (2.302, 0.006, 0.01, 0.9937, 346.5, 30.0)),
+        ("band", 11000, 2.5, (2.435, 0.006, 0.01, 0.9962, 354.3, 30.0)),
+        ("band", 15000, 2.5, (2.607, 0.006, 0.01, 0.9929, 448.2, 97.92)),
+    )},
+    "hihat_open": {"gain": 0.224, "duration": 2.08, "parts": (
+        ("band", 654, 15, (1.498, 0.006, 0.15, 0.0001234, 31.5, 30.0)),
+        ("band", 738, 15, (1.928, 0.006, 0.15, 0.4858, 130.1, 30.0)),
+        ("band", 3450, 15, (1.26, 0.006, 0.15, 0.0001234, 31.5, 30.0)),
+        ("band", 500, 2.5, (0.4098, 0.0006531, 0.15, 0.3399, 728.8, 30.0)),
+        ("band", 700, 2.5, (1.364, 0.006, 0.15, 0.3861, 416.0, 30.0)),
+        ("band", 1000, 2.5, (1.22, 0.004401, 0.08278, 0.1579, 9018.0, 30.0)),
+        ("band", 1400, 2.5, (1.429, 0.004129, 0.055, 0.2497, 4312.0, 30.0)),
+        ("band", 2000, 2.5, (1.442, 0.0002184, 0.01385, 0.2378, 9030.0, 30.0)),
+        ("band", 2800, 2.5, (1.228, 0.0009064, 0.1066, 0.0001234, 9030.0, 30.0)),
+        ("band", 4000, 2.5, (1.303, 0.002646, 0.15, 0.0001234, 31.5, 30.0)),
+        ("band", 5600, 2.5, (1.389, 0.0004299, 0.1349, 0.0001234, 31.5, 30.0)),
+        ("band", 8000, 2.5, (1.686, 0.005299, 0.102, 0.0001234, 9030.0, 30.0)),
+        ("band", 11000, 2.5, (1.756, 0.005561, 0.1137, 0.0001234, 9030.0, 30.0)),
+        ("band", 15000, 2.5, (1.508, 0.005772, 0.08472, 0.2067, 9030.0, 30.0)),
+    )},
+}
 
 
-def _room(dry: np.ndarray, cutoff_hz: float, sr: int) -> np.ndarray:
-    """Som direto + reflexões atrasadas (filtradas em `cutoff_hz`: paredes absorvem os agudos)."""
-    out = np.zeros(len(dry) + int(ROOM_TAIL * sr))
-    out[: len(dry)] += dry
-    wet = _filter(dry, "lowpass", cutoff_hz, sr)
-    for delay, level in ROOM_REFLECTIONS:
-        k = int(round(delay * sr))
-        out[k : k + len(dry)] += level * wet
-    return out
+def _bandpass(signal: np.ndarray, freq: float, q: float, sr: int) -> np.ndarray:
+    """Passa-faixa biquad com a fórmula do BiquadFilterNode do Web Audio (ganho 0 dB no centro)."""
+    w0 = TWO_PI * freq / sr
+    alpha = np.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    return lfilter(np.array([alpha, 0.0, -alpha]) / a0, np.array([1.0, -2.0 * np.cos(w0) / a0, (1.0 - alpha) / a0]), signal)
 
 
-#: Bumbo de rock: duração do corpo (s) antes das reflexões da sala.
-KICK_DECAY = 0.56
+def drum_envelope(env: tuple, t: np.ndarray) -> np.ndarray:
+    """Envelope de um componente (= frontend drumEnvelope)."""
+    level, attack, hold, fast, fast_db, slow_db = env
+    after = np.maximum(t - hold, 0.0)
+    decay = (1.0 - fast) * 10.0 ** (-slow_db * after / 20.0) + fast * 10.0 ** (-fast_db * after / 20.0)
+    return level * np.minimum(1.0, t / attack) * decay
 
 
-def _kick(sr: int) -> np.ndarray:
-    """Bumbo de rock: corpo grave e longo (120→48 Hz, ~0,56 s), segundo modo da pele (×1,59), knock
-    médio (300→100 Hz, para alto-falantes pequenos que não reproduzem 48 Hz), batida do pedal (ruído
-    abafado, sem chiado) e reflexões de sala escuras."""
-    n = int(KICK_DECAY * sr)
+def _modeled(sr: int, name: str, seed: int) -> np.ndarray:
+    model = DRUM_MODELS[name]
+    n = int(model["duration"] * sr)
     t = _time(n, sr)
-    freq = np.where(t < 0.09, 120.0 * (48.0 / 120.0) ** (t / 0.09), 48.0)
-    env = np.where(t < 0.003, 0.8 * t / 0.003, _exp_decay(np.maximum(t - 0.003, 0), 0.8, KICK_DECAY - 0.003))
-    body = np.sin(TWO_PI * _phase(freq, n, sr)) * env
-    mode = np.sin(TWO_PI * _phase(freq * 1.59, n, sr)) * _exp_decay(t, 0.18, 0.3)
-    knock_freq = np.where(t < 0.05, 300.0 * (100.0 / 300.0) ** (t / 0.05), 100.0)
-    knock = np.sin(TWO_PI * _phase(knock_freq, n, sr)) * _exp_decay(t, 0.3, 0.15)
-    beater = _filter(_filter(_noise(n, 3), "lowpass", 3500.0, sr), "highpass", 1200.0, sr) * _exp_decay(t, 0.12, 0.025)
-    return _room(body + mode + knock + beater, 1500.0, sr)
-
-
-def _snare(sr: int) -> np.ndarray:
-    # Decaimentos mais longos que um "estalo": a caixa tem corpo sem precisar de pico maior.
-    n = int(0.32 * sr)
-    t = _time(n, sr)
-    noise = _filter(_noise(n, 1), "highpass", 1200.0, sr) * _exp_decay(t, 0.42, 0.3)
-    body = _triangle(185.0 * t) * _exp_decay(t, 0.38, 0.15)
-    return noise + body
-
-
-#: Chimbal de rock: duração (s) da cauda antes das reflexões da sala.
-HIHAT_DECAY = 0.3
-
-
-def _hihat(sr: int, seed: int) -> np.ndarray:
-    """Chimbal de rock: metal (ondas quadradas como nos pratos, mais agudas) + ruído, com ataque forte
-    que cai em 60 ms e uma cauda baixa que soa até 0,3 s, mais as reflexões da sala."""
-    n = int(HIHAT_DECAY * sr)
-    t = _time(n, sr)
-    tone = _filter(_metal(n, sr, 1.5), "highpass", 7500.0, sr) * (0.35 / len(METAL_FREQUENCIES))
-    hiss = _filter(_noise(n, seed), "highpass", 6000.0, sr) * 0.3
-    after = np.maximum(t - 0.001, 0)
-    env = np.where(t < 0.001, t / 0.001, _exp_decay(after, 0.75, 0.06) + _exp_decay(after, 0.25, HIHAT_DECAY - 0.001))
-    return _room((tone + hiss) * env, 9000.0, sr)
+    noise = _noise(n, seed)
+    out = np.zeros(n)
+    for part in model["parts"]:
+        kind, env = part[0], part[-1]
+        if kind == "glide":
+            _, start, end, glide, _ = part
+            freq = np.where(t < glide, start * (end / start) ** (t / glide), end)
+            out += np.sin(TWO_PI * _phase(freq, n, sr)) * drum_envelope(env, t)
+        elif kind == "tone":
+            out += np.sin(TWO_PI * part[1] * t) * drum_envelope(env, t)
+        else:
+            _, freq, q, _ = part
+            out += _bandpass(_bandpass(noise, freq, q, sr), freq, q, sr) * drum_envelope(env, t)
+    return out * model["gain"]
 
 
 #: Tons: queda de afinação `from`→`to` Hz em `glide` s; silencia em `decay` s (= frontend TOMS).
@@ -220,6 +273,7 @@ CYMBALS = {
     "stack": {"metal": 0.3, "metal_cutoff": 3500.0, "noise": 0.4, "noise_cutoff": 3500.0, "decay": 0.35,
               "scale": 1.27},
 }
+_MODEL_SEEDS = {"kick": 3, "snare": 1, "hihat": 2, "hihat_open": 11}
 _CYMBAL_SEEDS = {"ride": 5, "crash": 6, "splash": 8, "china": 9, "stack": 10}
 
 
@@ -271,14 +325,10 @@ def _ping(sr: int, partials: tuple, decay: float, noise: float = 0.0, noise_cuto
 
 
 def drums(midi: int, duration: float, sr: int = SAMPLE_RATE) -> np.ndarray:  # noqa: ARG001 (one-shot)
-    """Bateria one-shot: cada tecla do kit (A3 a C#5) é uma peça; a duração é ignorada."""
+    """Bateria one-shot: cada tecla do kit (A3 a D5) é uma peça; a duração é ignorada."""
     piece = drum_piece_for_midi(midi)
-    if piece == "kick":
-        signal = _kick(sr)
-    elif piece == "snare":
-        signal = _snare(sr)
-    elif piece == "hihat":
-        signal = _hihat(sr, seed=2)
+    if piece in DRUM_MODELS:
+        signal = _modeled(sr, piece, seed=_MODEL_SEEDS[piece])
     elif piece in TOMS:
         signal = _tom(sr, **TOMS[piece], seed=4)
     elif piece in CYMBALS:
@@ -286,7 +336,7 @@ def drums(midi: int, duration: float, sr: int = SAMPLE_RATE) -> np.ndarray:  # n
     elif piece in PINGS:
         signal = _ping(sr, **PINGS[piece])
     else:
-        raise ValueError(f"A tecla MIDI {midi} não faz parte da bateria (use A3 a C#5).")
+        raise ValueError(f"A tecla MIDI {midi} não faz parte da bateria (use A3 a D5).")
     return _fade_tail(signal.astype(np.float32), sr)
 
 

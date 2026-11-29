@@ -34,7 +34,7 @@ O **Beat Productor** é um aplicativo web para **montar beats e melodias rapidam
 *piano roll*. Cada linha é uma nota (3 oitavas, de C3 a B5) e cada coluna é um pedaço de tempo. Você clica para
 criar notas, ouve na hora pelo navegador e exporta o resultado em **MP3**.
 
-- **5 instrumentos sintetizados:** Piano Acústico, Bateria (17 peças: bumbo, caixa, chimbal, surdo, tom 1, tom 2, ride, prato de ataque, splash, china, stack, bell, octobans, rototons, cowbell, jam block e pandeirola), Baixo elétrico de 4 cordas com timbre medido de uma gravação real (soa duas oitavas abaixo da tecla: E3 = E1, a corda Mi solta), Lofi Synth e Lead Synth.
+- **5 instrumentos sintetizados:** Piano Acústico, Bateria (18 peças: bumbo, caixa, chimbal fechado e chimbal aberto — os quatro modelados de gravações reais de uma bateria de rock —, surdo, tom 1, tom 2, ride, prato de ataque, splash, china, stack, bell, octobans, rototons, cowbell, jam block e pandeirola), Baixo elétrico de 4 cordas com timbre medido de uma gravação real (soa duas oitavas abaixo da tecla: E3 = E1, a corda Mi solta), Lofi Synth e Lead Synth.
 - **Pensado para quem lê partitura:** fórmula de compasso (2/4 a 12/8), células com o nome da figura
   (semínima, colcheia, semicolcheia, tercinas) e BPM em semínimas, como no metrônomo.
 - **Edição completa:**

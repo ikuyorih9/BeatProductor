@@ -218,9 +218,9 @@ await check('troca de instrumento: bateria mostra peças e notas do piano ficam 
   await setControl('instrument-select', 'drums');
   assert.equal(await evaluate('document.querySelectorAll(".note-other").length'), 2);
   assert.equal(await evaluate('document.querySelectorAll(".note-own").length'), 0);
-  const labels = await evaluate('[...document.querySelectorAll("#piano-keys .key")].slice(10, 27).map(k => k.textContent)');
+  const labels = await evaluate('[...document.querySelectorAll("#piano-keys .key")].slice(9, 27).map(k => k.textContent)');
   assert.deepEqual(labels, [
-    'Bell', 'Stack', 'China', 'Splash', 'Prato de ataque', 'Ride', 'Tom 1', 'Tom 2', 'Surdo', 'Chimbal', 'Caixa', 'Bumbo',
+    'Chimbal aberto', 'Bell', 'Stack', 'China', 'Splash', 'Prato de ataque', 'Ride', 'Tom 1', 'Tom 2', 'Surdo', 'Chimbal fechado', 'Caixa', 'Bumbo',
     'Octobans', 'Rototons', 'Cowbell', 'Jam block', 'Pandeirola',
   ]);
   const p = await cellPoint(21, 0); // bumbo (D4)
@@ -228,15 +228,15 @@ await check('troca de instrumento: bateria mostra peças e notas do piano ficam 
   await waitFor(`${notesOf('drums')}.length === 1`, 2000, 'nota de bateria');
 });
 
-await check('bateria: só as 17 teclas do kit (A3–C#5, no centro) ficam ativas; as outras não tocam nem recebem notas', async () => {
-  assert.equal(await evaluate('document.querySelectorAll("#piano-keys .key-disabled").length'), 19);
-  assert.equal(await evaluate('document.querySelectorAll(".grid-row.is-disabled").length'), 19);
+await check('bateria: só as 18 teclas do kit (A3–D5, no centro) ficam ativas; as outras não tocam nem recebem notas', async () => {
+  assert.equal(await evaluate('document.querySelectorAll("#piano-keys .key-disabled").length'), 18);
+  assert.equal(await evaluate('document.querySelectorAll(".grid-row.is-disabled").length'), 18);
   const enabled = await evaluate('[...document.querySelectorAll(".grid-row:not(.is-disabled)")].map(r => Number(r.dataset.midi))');
-  assert.deepEqual(enabled, Array.from({ length: 17 }, (_, i) => 73 - i));
+  assert.deepEqual(enabled, Array.from({ length: 18 }, (_, i) => 74 - i));
   // Ao escolher a bateria, o kit aparece no meio da área visível.
   const view = await evaluate(`(() => {
     const rows = document.querySelectorAll('.grid-row');
-    const top = rows[10].getBoundingClientRect().top;
+    const top = rows[9].getBoundingClientRect().top;
     const bottom = rows[26].getBoundingClientRect().bottom;
     const box = document.getElementById('roll-scroll').getBoundingClientRect();
     return { top, bottom, boxTop: box.top + 24, boxBottom: box.bottom };
@@ -489,14 +489,14 @@ await check('setas movem a seleção (↑ = semitom acima, ← = 1 célula)', as
   await waitFor(`window.__beatProductor.sequence.getNote(${id}).midi === window.__beatProductor.range[17]`, 2000, 'subiu');
   await pressKey('ArrowLeft', 'ArrowLeft', 37);
   await waitFor(`window.__beatProductor.sequence.getNote(${id}).start === 6`, 2000, 'voltou 1 célula');
-  // Para cima, a seleção para no bell (C#5, topo do kit): não sai do kit.
+  // Para cima, a seleção para no chimbal aberto (D5, topo do kit): não sai do kit.
   for (let i = 0; i < 10; i += 1) await pressKey('ArrowUp', 'ArrowUp', 38);
-  await waitFor(`window.__beatProductor.sequence.getNote(${id}).midi === 73`, 2000, 'parou no topo do kit');
-  const q = await cellPoint(10, 2);
+  await waitFor(`window.__beatProductor.sequence.getNote(${id}).midi === 74`, 2000, 'parou no topo do kit');
+  const q = await cellPoint(9, 2);
   await drag(q.x, q.y, q.x, q.y - 22 * 5); // arrastar para fora do kit também é limitado
   await sleep(150);
-  assert.equal(await evaluate(`window.__beatProductor.sequence.getNote(${id}).midi`), 73);
-  for (let i = 0; i < 7; i += 1) await pressKey('ArrowDown', 'ArrowDown', 40);
+  assert.equal(await evaluate(`window.__beatProductor.sequence.getNote(${id}).midi`), 74);
+  for (let i = 0; i < 8; i += 1) await pressKey('ArrowDown', 'ArrowDown', 40);
   await waitFor(`window.__beatProductor.sequence.getNote(${id}).midi === 66`, 2000, 'voltou para a linha 17');
 });
 
@@ -737,7 +737,7 @@ if (await evaluate('typeof window.__beatProductor.audio === "object"')) {
       const { INSTRUMENT_FACTORIES } = await import('./js/audio/instruments.js');
       const out = {};
       for (const [name, factory] of Object.entries(INSTRUMENT_FACTORIES)) {
-        const notes = name === 'drums' ? Array.from({ length: 17 }, (_, i) => 57 + i) : [48, 61, 62, 63, 83];
+        const notes = name === 'drums' ? Array.from({ length: 18 }, (_, i) => 57 + i) : [48, 61, 62, 63, 83];
         for (const midi of notes) {
           const ctx = new OfflineAudioContext(1, 44100 * 2, 44100);
           const noise = ctx.createBuffer(1, 44100 * 2, 44100);
@@ -759,7 +759,7 @@ if (await evaluate('typeof window.__beatProductor.audio === "object"')) {
     }
   });
 
-  await check('áudio: cadeia de saída real — bateria LIMPA (sem saturar) no 100%, 17 peças equilibradas, nunca acima de 0 dBFS', async () => {
+  await check('áudio: cadeia de saída real — bateria LIMPA (sem saturar) no 100%, 18 peças equilibradas, nunca acima de 0 dBFS', async () => {
     const result = await evaluate(`(async () => {
       const { INSTRUMENT_FACTORIES } = await import('./js/audio/instruments.js');
       const { createOutputChain } = await import('./js/audio/engine.js');
@@ -850,7 +850,7 @@ if (await evaluate('typeof window.__beatProductor.audio === "object"')) {
     const balance = {
       snare: [2, 5.5], hihat: [10, 14], floor_tom: [0, 2.5], tom2: [0, 2.5], tom1: [0, 2.5], ride: [8, 12], crash: [2.5, 6],
       tambourine: [7, 11], jam_block: [6, 10], cowbell: [5, 9], rototoms: [0, 3], octobans: [0, 3],
-      splash: [3, 7], china: [2, 6], stack: [3, 7], bell: [7, 11],
+      splash: [3, 7], china: [2, 6], stack: [3, 7], bell: [7, 11], hihat_open: [6, 10],
     };
     for (const [id, [low, high]] of Object.entries(balance)) {
       const below = pieces.kick.level - pieces[id].level;

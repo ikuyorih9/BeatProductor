@@ -13,7 +13,7 @@
  * antigos do cache, o número não bate e a página busca os arquivos de novo (ver index.html).
  * Aumente junto com APP_BUILD do index.html quando os módulos mudarem (um teste confere).
  */
-export const APP_BUILD = 9;
+export const APP_BUILD = 10;
 
 export const TICKS_PER_BEAT = 12; // ticks por semínima
 /** Ticks de uma semibreve (4 semínimas) — base para converter figuras: 1/8 de semibreve = 6 ticks. */
@@ -104,10 +104,12 @@ export const DEFAULT_INSTRUMENT = 'piano';
 export const INSTRUMENT_TRIM = Object.freeze({ piano: 0.85, drums: 1.5, bass: 1.06, lofi: 1.0, lead: 2.1 });
 
 /**
- * Kit de bateria: 17 peças, cada uma numa tecla fixa (A3 a C#5, de baixo para cima), no CENTRO do
- * grid: 10 teclas desativadas acima e 9 abaixo. Só essas teclas valem na bateria.
+ * Kit de bateria: 18 peças, cada uma numa tecla fixa (A3 a D5, de baixo para cima), no CENTRO do
+ * grid: 9 teclas desativadas acima e 9 abaixo. Só essas teclas valem na bateria.
  * As 8 peças originais continuam nas mesmas teclas (D4 a A4); as novas ficam em volta delas:
- * percussão embaixo (pandeirola … octobans) e pratos em cima (splash … bell).
+ * percussão embaixo (pandeirola … octobans) e pratos em cima (splash … chimbal aberto).
+ * O "chimbal" de arquivos e sessões antigos é o chimbal FECHADO (E4): o aberto entrou na ponta de
+ * cima (D5) para que nenhuma peça antiga mudasse de tecla.
  * `trim` = calibração da peça no navegador (ganho linear sobre INSTRUMENT_TRIM.drums), pela
  * intensidade de curto prazo (maior RMS em 50 ms, que é como se ouve um golpe curto) em relação
  * ao bumbo, com o pico de cada peça limitado a 1,2× o do bumbo (ver tests/e2e/smoke.mjs).
@@ -121,7 +123,7 @@ export const DRUM_PIECES = Object.freeze([
   { id: 'octobans', label: 'Octobans', midi: 61, trim: 0.95 },
   { id: 'kick', label: 'Bumbo', midi: 62, trim: 1.0 },
   { id: 'snare', label: 'Caixa', midi: 63, trim: 1.36 },
-  { id: 'hihat', label: 'Chimbal', midi: 64, trim: 1.6 },
+  { id: 'hihat', label: 'Chimbal fechado', midi: 64, trim: 1.6 },
   { id: 'floor_tom', label: 'Surdo', midi: 65, trim: 0.79 },
   { id: 'tom2', label: 'Tom 2', midi: 66, trim: 0.85 },
   { id: 'tom1', label: 'Tom 1', midi: 67, trim: 0.9 },
@@ -131,6 +133,7 @@ export const DRUM_PIECES = Object.freeze([
   { id: 'china', label: 'China', midi: 71, trim: 1.92 },
   { id: 'stack', label: 'Stack', midi: 72, trim: 1.45 },
   { id: 'bell', label: 'Bell', midi: 73, trim: 0.4 },
+  { id: 'hihat_open', label: 'Chimbal aberto', midi: 74, trim: 1.6 },
 ].map((piece) => Object.freeze(piece)));
 export const DRUM_LOWEST_MIDI = DRUM_PIECES[0].midi;
 export const DRUM_HIGHEST_MIDI = DRUM_PIECES[DRUM_PIECES.length - 1].midi;

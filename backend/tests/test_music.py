@@ -30,22 +30,23 @@ def test_frequencies():
 
 
 def test_drum_kit_matches_frontend():
-    # Mesmas teclas de DRUM_PIECES em frontend/js/config.js (A3 a C#5, uma peça por tecla, no centro).
-    # As 8 peças originais continuam em D4 a A4 (projetos salvos não precisam de conversão).
-    assert [drum_piece_for_midi(m) for m in range(57, 74)] == [
+    # Mesmas teclas de DRUM_PIECES em frontend/js/config.js (A3 a D5, uma peça por tecla, no centro).
+    # As 8 peças originais continuam em D4 a A4 (projetos salvos não precisam de conversão); o chimbal
+    # aberto entrou na ponta de cima (D5), então nenhuma peça antiga mudou de tecla.
+    assert [drum_piece_for_midi(m) for m in range(57, 75)] == [
         "tambourine", "jam_block", "cowbell", "rototoms", "octobans",
         "kick", "snare", "hihat", "floor_tom", "tom2", "tom1", "ride", "crash",
-        "splash", "china", "stack", "bell",
+        "splash", "china", "stack", "bell", "hihat_open",
     ]
     assert drum_piece_for_midi(56) is None
-    assert drum_piece_for_midi(74) is None
+    assert drum_piece_for_midi(75) is None
     assert drum_piece_for_midi(48) is None  # antes, o kit ficava em C3–G3
 
 
 def test_drum_kit_is_centered_in_the_grid():
-    # Grid: C3 (48) a B5 (83) = 36 teclas; 17 do kit no meio → 9 abaixo e 10 acima.
+    # Grid: C3 (48) a B5 (83) = 36 teclas; 18 do kit no meio → 9 abaixo e 9 acima.
     assert min(DRUM_KIT) - 48 == 9
-    assert 83 - max(DRUM_KIT) == 10
+    assert 83 - max(DRUM_KIT) == 9
 
 
 def test_drum_kit_is_the_same_in_frontend_config():

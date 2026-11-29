@@ -751,6 +751,62 @@ colcheia (4) não dividem o compasso.
 
 ---
 
+## 2026-11-29 — Bumbo, caixa e chimbais de rock, medidos de gravações; chimbal aberto
+
+**Pedido:** o bumbo e o chimbal soavam como beat de rap (curtos, sem profundidade). O usuário quer uma bateria de
+rock — profunda, encorpada, grave, que ecoa. Uma primeira tentativa (graves mais longos + ecos de sala fracos)
+mudou pouco: a cauda nova ficava 26 a 30 dB abaixo do golpe e não se ouvia. O usuário então deixou nos Downloads
+quatro gravações de referência (bumbo, caixa, chimbal fechado, chimbal aberto) e pediu que as peças soassem como
+elas, mas sem o corte do fim dos arquivos, e que o chimbal fosse separado em fechado e aberto.
+
+**Análise das gravações** (decodificadas com o ffmpeg; não entram no repositório, só os números medidos):
+- **Bumbo** (0,61 s, decai até -62 dB): a afinação cai de 100 Hz para ~37 Hz em ~70 ms e depois soa em 36 e 60 Hz;
+  fica cheio ~80 ms antes de cair; a batida do pedal fica entre 2 e 5 kHz.
+- **Caixa** (cortada em 0,32 s): fundamental em 166 Hz, modos em 190, 238, 340 e 463 Hz, esteira larga de 1 a 15 kHz.
+- **Chimbal fechado** (3 golpes; usei o 1º): muito brilhante (10 a 16 kHz) e parciais metálicas em 549, 603,
+  892, 1073 e 1179 Hz. O resto da gravação abaixo de 250 Hz é vazamento do microfone (58 Hz) e foi ignorado.
+- **Chimbal aberto** (cortado em 0,45 s, quase sem decair): parciais em 654, 738 e 3450 Hz, brilho de 3 a 13 kHz.
+
+**Modelo** (mesma conta no navegador e no servidor, `DRUM_MODELS`):
+- Cada peça é uma soma de componentes: seno com queda de afinação (corpo do bumbo), senos fixos (modos da pele) e
+  ruído branco por dois passa-faixa biquad iguais (a fórmula do `BiquadFilterNode`; no Python, `lfilter` com os
+  mesmos coeficientes).
+- Envelope de cada componente: ataque linear, sustentação e a soma de duas exponenciais (rápida e lenta), com a
+  rápida sempre mais rápida que a lenta.
+- Ajuste por mínimos quadrados em dB contra o envelope da gravação no próprio filtro do componente:
+  1. os tons são ajustados juntos, simulando o vazamento de um no filtro do outro;
+  2. as faixas de ruído são ajustadas sobre a gravação menos o vazamento dos tons;
+  3. o nível de cada faixa é corrigido pela energia (as faixas se sobrepõem).
+- Armadilhas encontradas e corrigidas: em dB, faixas estreitas de ruído (que flutuam muito) ficavam ~7 dB baixas
+  → envelope em janelas de 10 ms e correção por energia; o ajuste usava a "sustentação" das faixas de ruído para
+  segurar médios na cauda do bumbo → sustentação só nos tons e no chimbal aberto; o piso de ruído das gravações
+  virava uma queda de 0,2 dB/s (som infinito) → queda lenta mínima por peça.
+- **Duração:** onde a gravação era cortada, a queda lenta medida continua até -60 dB — caixa ~1 s, chimbal fechado
+  ~0,8 s, chimbal aberto ~2 s, bumbo ~0,9 s.
+- **Resultado** (modelo − gravação, por oitava): chimbais e caixa dentro de ~1 a 5 dB de 250 Hz a 16 kHz em todos
+  os trechos; envelope do bumbo dentro de ~3 dB ao longo do golpe. Navegador × servidor: mesmo envelope e espectro
+  a 0 a 3 dB por oitava (a diferença é só o ruído aleatório).
+- Volume: o bumbo ficou no mesmo nível de antes, e caixa e chimbal fechado à mesma distância dele que antes (os
+  trims das outras peças não mudaram). O chimbal aberto fica ~4 dB acima do fechado (6 a 10 dB abaixo do bumbo).
+- Os ecos de sala da primeira tentativa saíram: as gravações já trazem a sala.
+
+**Chimbal fechado × aberto:**
+- O chimbal antigo (E4) virou o **fechado**; o **aberto** entrou na ponta de cima (D5). Assim nenhuma peça mudou de
+  tecla, e o kit continua centralizado (9 teclas desativadas acima e 9 abaixo).
+- **Proteção para o que já existia:** sessão salva no navegador até a v5 e arquivo de texto até a `versao = 4`
+  tinham um só chimbal — todo chimbal deles é lido como **fechado**, inclusive `chimbal-aberto` escrito no arquivo
+  (antes era um apelido do único chimbal); o app avisa quantos foram convertidos. Projeto salvo agora é v6 e o
+  arquivo de texto é `versao = 5`, onde `chimbal` = fechado e `chimbal-aberto` = aberto.
+- `APP_BUILD` subiu para 10. Na primeira tentativa eu tinha esquecido de subir, então um navegador com os módulos
+  antigos no cache podia continuar tocando o som anterior.
+
+**Testes:** pytest — kit de 18 peças, duração das peças modeladas, caráter (bumbo grave, caixa em ~166 Hz, chimbais
+brilhantes), equilíbrio e pico do chimbal aberto contra o bumbo. `node:test` — rótulos e faixa do kit, as duas
+proteções (arquivo v4 e sessão v4/v5 → fechado; versão atual mantém o aberto). E2E — 18 teclas ativas, topo do kit
+em D5, equilíbrio e saturação das 18 peças no Web Audio real.
+
+---
+
 ## Resumo final
 
 | Requisito | Onde |
@@ -766,4 +822,4 @@ colcheia (4) não dividem o compasso.
 | RNF02 Sem build/dependências pesadas | Vanilla JS em ES Modules + Tailwind via CDN, zero pacotes npm |
 | RNF03 MP3 limpo, sem cortes no loop | overlap-add, normalização −1 dBFS, fades de borda |
 
-**Totais:** 171 testes pytest · 116 testes `node:test` · 48 verificações E2E em navegador real.
+**Totais:** 176 testes pytest · 119 testes `node:test` · 45 verificações E2E em navegador real.

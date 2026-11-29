@@ -72,143 +72,147 @@ function noiseSource(ctx, noiseBuffer) {
 }
 
 /**
- * Reflexões da sala (atraso em s, nível): dão ao bumbo e ao chimbal o "eco" de uma bateria de rock
- * gravada numa sala, em vez do golpe seco de beat eletrônico (= backend ROOM_REFLECTIONS).
+ * Bumbo, caixa, chimbal fechado e chimbal aberto MODELADOS de gravações reais de uma bateria de rock
+ * (ver docs/DIARIO_DE_CODIFICACAO.md, 2026-11-29). Cada peça é uma soma de componentes, cada um com o
+ * seu envelope ajustado por mínimos quadrados à gravação:
+ *   ['glide', de Hz, para Hz, s, env] — seno com queda de afinação exponencial (o corpo do bumbo);
+ *   ['tone', Hz, env]                  — seno (modos da pele);
+ *   ['band', Hz, Q, env]               — ruído branco por DOIS filtros passa-faixa iguais: esteira, metal, batida.
+ * env = [nível, ataque s, sustentação s, fração rápida, queda rápida dB/s, queda lenta dB/s]. Onde a gravação
+ * era cortada (caixa, chimbal aberto), a queda lenta continua até -60 dB: o som dura em vez de parar.
+ * `duration` = quando a peça chega a -60 dB; `gain` = calibração de volume.
+ * Espelha backend DRUM_MODELS — as duas implementações fazem a mesma conta.
  */
-export const ROOM_REFLECTIONS = Object.freeze([[0.017, 0.34], [0.029, 0.26], [0.043, 0.2], [0.061, 0.14], [0.087, 0.09], [0.121, 0.05]]);
-const ROOM_TAIL = 0.13;
+export const DRUM_MODELS = Object.freeze({
+  kick: { gain: 1, duration: 0.89, parts: [
+    ['glide', 100, 37, 0.068, [0.6142, 0.005999, 0.09235, 0.9949, 472.6, 37.48]],
+    ['tone', 60, [0.08144, 0.006, 0.1447, 0.01877, 13180.0, 56.94]],
+    ['tone', 88, [0.07065, 0.006, 0.15, 0.887, 271.0, 30.0]],
+    ['band', 250, 2, [3.143, 0.001581, 0.004981, 0.8989, 560.6, 80.0]],
+    ['band', 400, 2, [0.5592, 0.002456, 0.003936, 0.9012, 423.9, 80.0]],
+    ['band', 700, 2, [0.3387, 0.003339, 0.002721, 0.9824, 245.3, 40.03]],
+    ['band', 1200, 2, [0.3703, 0.0008776, 0.003714, 0.9802, 208.0, 48.39]],
+    ['band', 2000, 2, [0.5382, 0.0002553, 0.008979, 0.8596, 986.7, 133.7]],
+    ['band', 3200, 2, [0.6246, 0.005567, 0.00693, 0.8874, 934.7, 135.0]],
+    ['band', 5000, 2, [0.5225, 0.0004775, 0.00307, 0.9062, 856.0, 133.8]],
+    ['band', 8000, 2, [0.03801, 0.0007451, 0.001397, 0.9856, 217.1, 30.0]],
+    ['band', 12000, 2, [0.002512, 0.0002026, 0.0002947, 0.9734, 215.2, 30.0]],
+  ] },
+  snare: { gain: 0.447, duration: 0.96, parts: [
+    ['tone', 166, [0.911, 0.001756, 0.002371, 0.03341, 5861.0, 189.3]],
+    ['tone', 238, [0.03746, 0.001747, 0.15, 0.02454, 106.2, 45.98]],
+    ['band', 190, 12, [19.49, 0.006, 0.01, 0.0001234, 90.68, 86.36]],
+    ['band', 340, 6, [11.16, 0.006, 0.01, 0.8125, 498.1, 95.73]],
+    ['band', 463, 8, [4.19, 0.006, 0.01, 0.6042, 1857.0, 47.66]],
+    ['band', 700, 2.5, [1.12, 0.006, 0.01, 0.6565, 1464.0, 80.23]],
+    ['band', 1000, 2.5, [1.69, 0.0009682, 0.005225, 0.5766, 25860.0, 86.06]],
+    ['band', 1400, 2.5, [1.212, 0.0006148, 0.005007, 0.3866, 24730.0, 82.29]],
+    ['band', 2000, 2.5, [0.8243, 0.004165, 0.004946, 0.4146, 21970.0, 73.15]],
+    ['band', 2800, 2.5, [1.111, 0.005771, 0.004681, 0.5743, 18740.0, 64.76]],
+    ['band', 4000, 2.5, [0.5539, 0.0004543, 0.005007, 0.2802, 17300.0, 57.49]],
+    ['band', 5600, 2.5, [0.63, 0.0004537, 0.005, 0.3679, 15660.0, 52.03]],
+    ['band', 8000, 2.5, [0.7206, 0.0003831, 0.00432, 0.6453, 12850.0, 42.69]],
+    ['band', 11000, 2.5, [0.3029, 0.0002891, 0.003919, 0.4511, 12040.0, 40.0]],
+    ['band', 15000, 2.5, [0.101, 0.005809, 5.902e-08, 0.0003808, 12040.0, 40.0]],
+  ] },
+  hihat: { gain: 0.163, duration: 0.77, parts: [
+    ['band', 300, 15, [1.391, 0.006, 0.01, 0.8343, 68.63, 30.0]],
+    ['band', 549, 15, [2.489, 0.006, 0.01, 0.9718, 110.8, 30.0]],
+    ['band', 603, 15, [1.604, 0.006, 0.01, 0.8783, 101.0, 30.0]],
+    ['band', 892, 15, [1.368, 0.006, 0.01, 0.9752, 155.2, 30.0]],
+    ['band', 1073, 15, [3.237, 0.006, 0.01, 0.9848, 138.3, 30.0]],
+    ['band', 1179, 15, [2.426, 0.006, 0.01, 0.9841, 161.8, 30.0]],
+    ['band', 1500, 2.5, [1.179, 0.0009305, 0.0002855, 0.9772, 168.9, 30.0]],
+    ['band', 2000, 2.5, [1.077, 0.002622, 0.003318, 0.962, 179.4, 30.0]],
+    ['band', 2800, 2.5, [1.333, 0.0004165, 0.002329, 0.9726, 178.2, 30.0]],
+    ['band', 4000, 2.5, [1.591, 0.002447, 0.003339, 0.9831, 249.2, 30.0]],
+    ['band', 5600, 2.5, [2.157, 0.006, 0.01, 0.9904, 318.0, 30.0]],
+    ['band', 8000, 2.5, [2.302, 0.006, 0.01, 0.9937, 346.5, 30.0]],
+    ['band', 11000, 2.5, [2.435, 0.006, 0.01, 0.9962, 354.3, 30.0]],
+    ['band', 15000, 2.5, [2.607, 0.006, 0.01, 0.9929, 448.2, 97.92]],
+  ] },
+  hihat_open: { gain: 0.224, duration: 2.08, parts: [
+    ['band', 654, 15, [1.498, 0.006, 0.15, 0.0001234, 31.5, 30.0]],
+    ['band', 738, 15, [1.928, 0.006, 0.15, 0.4858, 130.1, 30.0]],
+    ['band', 3450, 15, [1.26, 0.006, 0.15, 0.0001234, 31.5, 30.0]],
+    ['band', 500, 2.5, [0.4098, 0.0006531, 0.15, 0.3399, 728.8, 30.0]],
+    ['band', 700, 2.5, [1.364, 0.006, 0.15, 0.3861, 416.0, 30.0]],
+    ['band', 1000, 2.5, [1.22, 0.004401, 0.08278, 0.1579, 9018.0, 30.0]],
+    ['band', 1400, 2.5, [1.429, 0.004129, 0.055, 0.2497, 4312.0, 30.0]],
+    ['band', 2000, 2.5, [1.442, 0.0002184, 0.01385, 0.2378, 9030.0, 30.0]],
+    ['band', 2800, 2.5, [1.228, 0.0009064, 0.1066, 0.0001234, 9030.0, 30.0]],
+    ['band', 4000, 2.5, [1.303, 0.002646, 0.15, 0.0001234, 31.5, 30.0]],
+    ['band', 5600, 2.5, [1.389, 0.0004299, 0.1349, 0.0001234, 31.5, 30.0]],
+    ['band', 8000, 2.5, [1.686, 0.005299, 0.102, 0.0001234, 9030.0, 30.0]],
+    ['band', 11000, 2.5, [1.756, 0.005561, 0.1137, 0.0001234, 9030.0, 30.0]],
+    ['band', 15000, 2.5, [1.508, 0.005772, 0.08472, 0.2067, 9030.0, 30.0]],
+  ] },
+});
 
-/** Liga `dry` direto em `output` e, filtrado em `cutoff` Hz (paredes absorvem os agudos), nas reflexões. */
-function room(ctx, dry, output, cutoff) {
-  dry.connect(output);
-  const lowpass = ctx.createBiquadFilter();
-  lowpass.type = 'lowpass';
-  lowpass.frequency.value = cutoff;
-  dry.connect(lowpass);
-  for (const [delayTime, level] of ROOM_REFLECTIONS) {
-    const delay = ctx.createDelay(0.2);
-    delay.delayTime.value = delayTime;
-    const gain = ctx.createGain();
-    gain.gain.value = level;
-    lowpass.connect(delay).connect(gain).connect(output);
+/** Envelope de um componente no instante `t` (s) (= backend drum_envelope). */
+export function drumEnvelope([level, attack, hold, fast, fastDb, slowDb], t) {
+  const after = Math.max(t - hold, 0);
+  const decay = (1 - fast) * 10 ** (-slowDb * after / 20) + fast * 10 ** (-fastDb * after / 20);
+  return level * Math.min(1, t / attack) * decay;
+}
+
+/** Passo (s) das curvas de envelope: 0,5 ms, fino o bastante para os ataques curtos. */
+const ENVELOPE_STEP = 0.0005;
+const envelopeCurves = new Map();
+
+/** Curvas de envelope de cada componente da peça (calculadas uma vez, já com o `gain` da peça). */
+function modelCurves(id) {
+  if (!envelopeCurves.has(id)) {
+    const { duration, gain, parts } = DRUM_MODELS[id];
+    const points = Math.round(duration / ENVELOPE_STEP) + 1;
+    envelopeCurves.set(id, parts.map((part) => {
+      const env = part[part.length - 1];
+      const curve = new Float32Array(points);
+      for (let i = 0; i < points; i += 1) curve[i] = gain * drumEnvelope(env, i * ENVELOPE_STEP);
+      curve[points - 1] = 0; // termina em silêncio (sem estalo)
+      return curve;
+    }));
   }
+  return envelopeCurves.get(id);
 }
 
-/** Bumbo de rock: duração do corpo (s) antes das reflexões da sala. */
-const KICK_DECAY = 0.56;
-
-/**
- * Bumbo de rock: corpo grave e longo (120→48 Hz, ~0,56 s), segundo modo da pele (×1,59), knock médio
- * (300→100 Hz, para alto-falantes pequenos que não reproduzem 48 Hz), batida do pedal (ruído abafado,
- * sem chiado) e reflexões de sala escuras.
- */
-function kick(ctx, when, noiseBuffer) {
+function modeled(ctx, when, noiseBuffer, id) {
+  const { duration, parts } = DRUM_MODELS[id];
+  const curves = modelCurves(id);
   const output = ctx.createGain();
-  const dry = ctx.createGain();
-  room(ctx, dry, output, 1500);
-
-  const osc = oscillator(ctx, 'sine', 120);
-  osc.frequency.setValueAtTime(120, when);
-  osc.frequency.exponentialRampToValueAtTime(48, when + 0.09);
-  const bodyGain = ctx.createGain();
-  osc.connect(bodyGain).connect(dry);
-  bodyGain.gain.setValueAtTime(0, when);
-  bodyGain.gain.linearRampToValueAtTime(0.8, when + 0.003);
-  bodyGain.gain.exponentialRampToValueAtTime(0.001, when + KICK_DECAY);
-
-  const mode = oscillator(ctx, 'sine', 120 * 1.59);
-  mode.frequency.setValueAtTime(120 * 1.59, when);
-  mode.frequency.exponentialRampToValueAtTime(48 * 1.59, when + 0.09);
-  const modeGain = ctx.createGain();
-  mode.connect(modeGain).connect(dry);
-  modeGain.gain.setValueAtTime(0.18, when);
-  modeGain.gain.exponentialRampToValueAtTime(0.001, when + 0.3);
-
-  const knock = oscillator(ctx, 'sine', 300);
-  knock.frequency.setValueAtTime(300, when);
-  knock.frequency.exponentialRampToValueAtTime(100, when + 0.05);
-  const knockGain = ctx.createGain();
-  knock.connect(knockGain).connect(dry);
-  knockGain.gain.setValueAtTime(0.3, when);
-  knockGain.gain.exponentialRampToValueAtTime(0.001, when + 0.15);
-
-  const beater = noiseSource(ctx, noiseBuffer);
-  const beaterLow = ctx.createBiquadFilter();
-  beaterLow.type = 'lowpass';
-  beaterLow.frequency.value = 3500;
-  const beaterHigh = ctx.createBiquadFilter();
-  beaterHigh.type = 'highpass';
-  beaterHigh.frequency.value = 1200;
-  const beaterGain = ctx.createGain();
-  beater.connect(beaterLow).connect(beaterHigh).connect(beaterGain).connect(dry);
-  beaterGain.gain.setValueAtTime(0.12, when);
-  beaterGain.gain.exponentialRampToValueAtTime(0.001, when + 0.025);
-
-  return { output, sources: [osc, mode, knock, beater], endTime: when + KICK_DECAY + ROOM_TAIL };
-}
-
-function snare(ctx, when, noiseBuffer) {
-  const output = ctx.createGain();
-  const noise = noiseSource(ctx, noiseBuffer);
-  const highpass = ctx.createBiquadFilter();
-  highpass.type = 'highpass';
-  highpass.frequency.value = 1200;
-  const noiseGain = ctx.createGain();
-  noise.connect(highpass).connect(noiseGain).connect(output);
-  // Decaimentos mais longos que um "estalo": a caixa tem corpo sem precisar de pico maior.
-  noiseGain.gain.setValueAtTime(0.42, when);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, when + 0.3);
-
-  const body = oscillator(ctx, 'triangle', 185);
-  const bodyGain = ctx.createGain();
-  body.connect(bodyGain).connect(output);
-  bodyGain.gain.setValueAtTime(0.38, when);
-  bodyGain.gain.exponentialRampToValueAtTime(0.001, when + 0.15);
-  return { output, sources: [noise, body], endTime: when + 0.32 };
-}
-
-/** Chimbal de rock: duração (s) da cauda antes das reflexões da sala. */
-const HIHAT_DECAY = 0.3;
-
-/**
- * Chimbal de rock: metal (ondas quadradas como nos pratos, mais agudas) + ruído, com ataque forte que
- * cai em 60 ms e uma cauda baixa que soa até 0,3 s, mais as reflexões da sala.
- */
-function hihat(ctx, when, noiseBuffer) {
-  const output = ctx.createGain();
-  const dry = ctx.createGain();
-  room(ctx, dry, output, 9000);
-
-  const mix = ctx.createGain();
-  const metalHighpass = ctx.createBiquadFilter();
-  metalHighpass.type = 'highpass';
-  metalHighpass.frequency.value = 7500;
-  const metalGain = ctx.createGain();
-  metalGain.gain.value = 0.35 / METAL_FREQUENCIES.length;
-  metalHighpass.connect(metalGain).connect(mix);
-  const sources = METAL_FREQUENCIES.map((frequency) => {
-    const osc = oscillator(ctx, 'square', frequency * 1.5);
-    osc.connect(metalHighpass);
-    return osc;
-  });
-  const hiss = noiseSource(ctx, noiseBuffer);
-  const noiseHighpass = ctx.createBiquadFilter();
-  noiseHighpass.type = 'highpass';
-  noiseHighpass.frequency.value = 6000;
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.value = 0.3;
-  hiss.connect(noiseHighpass).connect(noiseGain).connect(mix);
-  sources.push(hiss);
-
-  // Dois envelopes somados: o golpe (cai em 60 ms) e a cauda baixa (até HIHAT_DECAY).
-  for (const [level, decay] of [[0.75, 0.06], [0.25, HIHAT_DECAY - 0.001]]) {
+  const sources = [];
+  let noise = null; // um só ruído por golpe, filtrado em cada faixa (como no servidor)
+  parts.forEach((part, index) => {
     const env = ctx.createGain();
     env.gain.setValueAtTime(0, when);
-    env.gain.linearRampToValueAtTime(level, when + 0.001);
-    env.gain.exponentialRampToValueAtTime(0.001, when + 0.001 + decay);
-    mix.connect(env).connect(dry);
-  }
-  return { output, sources, endTime: when + HIHAT_DECAY + ROOM_TAIL };
+    env.gain.setValueCurveAtTime(curves[index], when, duration);
+    env.connect(output);
+    if (part[0] === 'band') {
+      if (!noise) {
+        noise = noiseSource(ctx, noiseBuffer);
+        noise.loop = true; // o chimbal aberto passa do tamanho do buffer de ruído
+        sources.push(noise);
+      }
+      let node = noise;
+      for (let k = 0; k < 2; k += 1) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = part[1];
+        filter.Q.value = part[2];
+        node = node.connect(filter);
+      }
+      node.connect(env);
+    } else {
+      const osc = oscillator(ctx, 'sine', part[1]);
+      if (part[0] === 'glide') {
+        osc.frequency.setValueAtTime(part[1], when);
+        osc.frequency.exponentialRampToValueAtTime(part[2], when + part[3]);
+      }
+      osc.connect(env);
+      sources.push(osc);
+    }
+  });
+  return { output, sources, endTime: when + duration + 0.01 };
 }
 
 /**
@@ -338,17 +342,12 @@ function ping(ctx, when, noiseBuffer, { partials, decay, noise = 0, noiseCutoff 
 
 /** Bateria: cada tecla do kit é uma peça (ver DRUM_PIECES). Sons one-shot. */
 export function drums(ctx, { midi, when }, { noiseBuffer }) {
-  const piece = drumPieceForMidi(midi);
-  switch (piece?.id) {
-    case 'kick': return kick(ctx, when, noiseBuffer);
-    case 'snare': return snare(ctx, when, noiseBuffer);
-    case 'hihat': return hihat(ctx, when, noiseBuffer);
-    default:
-      if (TOMS[piece?.id]) return tom(ctx, when, noiseBuffer, TOMS[piece.id]);
-      if (CYMBALS[piece?.id]) return cymbal(ctx, when, noiseBuffer, CYMBALS[piece.id]);
-      if (PINGS[piece?.id]) return ping(ctx, when, noiseBuffer, PINGS[piece.id]);
-      throw new Error(`a tecla ${midi} não faz parte da bateria`);
-  }
+  const id = drumPieceForMidi(midi)?.id;
+  if (DRUM_MODELS[id]) return modeled(ctx, when, noiseBuffer, id);
+  if (TOMS[id]) return tom(ctx, when, noiseBuffer, TOMS[id]);
+  if (CYMBALS[id]) return cymbal(ctx, when, noiseBuffer, CYMBALS[id]);
+  if (PINGS[id]) return ping(ctx, when, noiseBuffer, PINGS[id]);
+  throw new Error(`a tecla ${midi} não faz parte da bateria`);
 }
 
 // ------------------------------------------------------------------ Baixo

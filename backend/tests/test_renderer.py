@@ -131,6 +131,7 @@ DRUM_BALANCE = {
     "A3": ("pandeirola", 7, 11), "A#3": ("jam block", 6, 10), "B3": ("cowbell", 5, 9),
     "C4": ("rototons", 0, 3), "C#4": ("octobans", 0, 3), "A#4": ("splash", 3, 7),
     "B4": ("china", 2, 6), "C5": ("stack", 3, 7), "C#5": ("bell", 7, 11),
+    "D5": ("chimbal aberto", 6, 10),
 }
 
 

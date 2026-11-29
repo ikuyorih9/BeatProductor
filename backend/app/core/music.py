@@ -6,8 +6,8 @@ Espelha frontend/js/core/music.js — as duas implementações precisam concorda
 import re
 
 NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-#: Kit de bateria: tecla (MIDI) → peça. Só estas 17 teclas valem na bateria: A3 a C#5, no centro do
-#: grid (10 teclas desativadas acima e 9 abaixo). Espelha DRUM_PIECES de frontend/js/config.js.
+#: Kit de bateria: tecla (MIDI) → peça. Só estas 18 teclas valem na bateria: A3 a D5, no centro do
+#: grid (9 teclas desativadas acima e 9 abaixo). Espelha DRUM_PIECES de frontend/js/config.js.
 DRUM_KIT = {
     57: "tambourine",  # A3  pandeirola
     58: "jam_block",  # A#3 jam block
@@ -16,7 +16,7 @@ DRUM_KIT = {
     61: "octobans",   # C#4 octobans
     62: "kick",       # D4  bumbo
     63: "snare",      # D#4 caixa
-    64: "hihat",      # E4  chimbal
+    64: "hihat",      # E4  chimbal fechado (arquivos e sessões antigos: o "chimbal" é este)
     65: "floor_tom",  # F4  surdo
     66: "tom2",       # F#4 tom 2
     67: "tom1",       # G4  tom 1
@@ -26,6 +26,7 @@ DRUM_KIT = {
     71: "china",      # B4  china
     72: "stack",      # C5  stack
     73: "bell",       # C#5 bell (sino do prato)
+    74: "hihat_open",  # D5  chimbal aberto
 }
 DRUM_PIECES = tuple(DRUM_KIT.values())
 
