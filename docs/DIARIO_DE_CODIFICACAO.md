@@ -846,6 +846,33 @@ grupo de corte. E2E — golpes repetidos no motor real.
 
 ---
 
+## 2026-11-29 — Chimbal fechado refeito: estava muito diferente da gravação
+
+**Pedido:** "o chimbal fechado está MUITO DIFERENTE da referência" + nomes longos nas teclas quebravam a linha.
+
+**O que estava errado** (medido em 1/3 de oitava, 60 ms a partir do golpe):
+- O 1º golpe da gravação, usado no ajuste anterior, tem um 2º toque ~140 ms depois; a janela de 0,3 s o misturava
+  ao golpe, e o ajuste puxou médios que não são do chimbal.
+- Resultado: 500 Hz a 2,5 kHz ficavam **8 a 11 dB acima** da gravação, e seis faixas estreitas (Q 15, 300 a
+  1179 Hz) soavam como notas metálicas tilintando, em vez do "tss" de ruído agudo. O brilho de 16 kHz ficava baixo.
+
+**Novo ajuste:**
+- Usei a média (em dB) dos golpes 2 e 3, que são limpos. Ataque detectado amostra a amostra, envelope em janelas de
+  5 ms, só onde a faixa fica 4 dB acima do ruído de fundo da gravação.
+- São 13 faixas largas (Q 2,5) de 300 Hz a 17 kHz, sem faixas estreitas. Cada envelope foi ajustado por mínimos
+  quadrados e o nível corrigido de forma iterativa pela sobreposição das faixas.
+- Ficou a 1 a 4 dB da gravação em quase todo terço de oitava, de 160 Hz a 13 kHz. A queda acompanha a gravação: o
+  som some em ~0,5 s (antes 0,77 s).
+- O volume (RMS dos primeiros 100 ms) é o mesmo do chimbal anterior, então o equilíbrio com o bumbo não mudou.
+
+**Teclas:** o nome da peça vai num `<span class="key-label">` com `text-overflow: ellipsis`. Um nome longo termina em
+"…" e não quebra a linha. O nome completo continua no `title`.
+
+`APP_BUILD` 12. **Testes:** 184 pytest, 122 `node:test`, 49/49 E2E. As amostras de paridade do chimbal foram
+atualizadas nos dois lados.
+
+---
+
 ## Resumo final
 
 | Requisito | Onde |
@@ -861,4 +888,4 @@ grupo de corte. E2E — golpes repetidos no motor real.
 | RNF02 Sem build/dependências pesadas | Vanilla JS em ES Modules + Tailwind via CDN, zero pacotes npm |
 | RNF03 MP3 limpo, sem cortes no loop | overlap-add, normalização −1 dBFS, fades de borda |
 
-**Totais:** 184 testes pytest · 122 testes `node:test` · 46 verificações E2E em navegador real.
+**Totais:** 184 testes pytest · 122 testes `node:test` · 49 verificações E2E em navegador real.

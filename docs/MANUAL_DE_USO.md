@@ -243,7 +243,7 @@ rola para deixá-las no meio. Cada tecla é uma peça — pratos em cima, tambor
 | G4  | **Tom 1** | Tom agudo |
 | F#4 | **Tom 2** | Tom médio |
 | F4  | **Surdo** | Tom grave |
-| E4  | **Chimbal fechado** | "Tss" brilhante e metálico, com cauda natural (~0,8 s); modelado de uma gravação real |
+| E4  | **Chimbal fechado** | "Tss" curto e brilhante (~0,5 s até sumir); modelado de uma gravação real |
 | D#4 | **Caixa** | Corpo em ~166 Hz e esteira encorpada, soando ~1 s; modelada de uma gravação real |
 | D4  | **Bumbo** | Bumbo de rock grave e encorpado (cai de 100 para ~37 Hz e ressoa em 60 Hz, ~0,9 s), com a batida do pedal; modelado de uma gravação real |
 | C#4 | **Octobans** | Tons estreitos e agudos, curtos |

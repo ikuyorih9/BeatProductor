@@ -95,6 +95,7 @@ html, body { height: 100%; }
   padding-right: 6px; font-size: 10px; cursor: pointer; user-select: none;
   border-bottom: 1px solid #1e293b; scroll-margin-top: 24px;
 }
+.key-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-white { background: #e2e8f0; color: #334155; }
 .key-white:hover { background: #fff; }
 .key-black {

@@ -66,7 +66,7 @@ def test_modeled_pieces_sustain_like_the_recordings():
     """Bumbo, caixa e chimbais duram até sumir (não param secos): o aberto soa bem mais que o fechado."""
     seconds = {DRUM_KIT[m]: len(render_note("drums", m, 0.1)) / SAMPLE_RATE for m in DRUM_NOTES}
     assert seconds["kick"] > 0.8 and seconds["snare"] > 0.8
-    assert seconds["hihat_open"] > 2 * seconds["hihat"] > 1.4
+    assert seconds["hihat_open"] > 2 * seconds["hihat"] > 0.9
 
 
 def _band_db(signal, low, high):
@@ -184,7 +184,7 @@ def test_bass_is_dark_and_sustains_like_the_reference_b1():
 MODELED_REFERENCE = {
     62: (39249, ((10, -0.029225), (441, -0.107408), (4410, -0.04856), (19624, -0.00719))),
     63: (42336, ((10, 0.02558), (441, -0.194926), (4410, 0.022577), (21168, 0.003788))),
-    64: (33957, ((10, -0.003379), (441, -0.012621), (4410, -0.001672), (16978, -0.000653))),
+    64: (22491, ((10, 0.004241), (441, 0.004052), (4410, -0.003169), (11245, 0.000268))),
     74: (91728, ((10, 0.00909), (441, 0.029963), (4410, -0.077034), (45864, 0.007908))),
 }
 

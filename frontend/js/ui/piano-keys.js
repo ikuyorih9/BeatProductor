@@ -54,7 +54,9 @@ export class PianoKeys {
           : `${name} — abaixo da corda mais grave do baixo (E1)`;
       }
       if (!isPlayable(instrument, midi)) classes.push('key-disabled');
-      const key = createElement('div', classes.join(' '), { 'data-midi': String(midi), title, text: label });
+      const key = createElement('div', classes.join(' '), { 'data-midi': String(midi), title });
+      // Nome longo termina em "…" (nunca quebra a linha); o nome inteiro fica no title.
+      if (label) key.appendChild(createElement('span', 'key-label', { text: label }));
       this.keys.set(midi, key);
       this.container.appendChild(key);
     }
