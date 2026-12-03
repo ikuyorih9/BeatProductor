@@ -7,6 +7,8 @@
  *   ...
  *   [volume]             mixer (0–200 %)
  *   piano = 100
+ *   [reverb]             reverb de cada instrumento (0–100 %)
+ *   lofi = 30
  *   [piano]              uma seção por instrumento; uma nota por linha:
  *   1.1      C4   1          posição (compasso.tempo[+fração])  nota  duração (em tempos)  [pausa]
  *   1.2+1/2  E4   1/2
@@ -16,7 +18,7 @@
  * importar devolve o projeto idêntico (mesmos ticks). Módulo puro — testado no Node.
  */
 import {
-  BARS, BPM, DIVISIONS, HIGHEST_MIDI, INSTRUMENT_IDS, LOOPS, LOWEST_MIDI, METERS, VOLUME,
+  BARS, BPM, DIVISIONS, HIGHEST_MIDI, INSTRUMENT_IDS, LOOPS, LOWEST_MIDI, METERS, REVERB, VOLUME,
 } from '../config.js';
 import {
   BASS_LOWEST_MIDI, DRUM_HIGHEST_MIDI, DRUM_LOWEST_MIDI, DRUM_PIECES,
@@ -34,18 +36,19 @@ import { divisionFitsMeter, lengthInTicks, meterInfo } from './timing.js';
  *   2 — bateria com 8 peças em teclas fixas embaixo do grid, C3 a G3;
  *   3 — o kit de 8 peças no centro do grid, D4 a A4 (ver DRUM_PIECES);
  *   4 — o baixo passou a soar duas oitavas abaixo da tecla;
- *   5 — o chimbal foi separado em chimbal fechado (E4) e chimbal aberto (D5).
+ *   5 — o chimbal foi separado em chimbal fechado (E4) e chimbal aberto (D5);
+ *   6 — seção [reverb] (arquivos sem ela são secos).
  * Arquivos antigos são migrados. Até a v4 só existia um chimbal: TODO chimbal de um arquivo antigo
  * (inclusive escrito "chimbal-aberto") é lido como chimbal fechado, que é como ele soava. Arquivo sem "versao" é lido como a versão atual. Nomes de peça
  * (bumbo, caixa…) valem em qualquer versão e nunca são convertidos.
  */
-export const FILE_FORMAT_VERSION = 5;
+export const FILE_FORMAT_VERSION = 6;
 
 /** Conversão das notas de bateria escritas como nota (C3, D#4…) em arquivos de versões antigas. */
 const DRUM_MIGRATION = Object.freeze({ 1: migrateLegacyDrumMidi, 2: migrateBottomKitMidi });
 
 /** Nome da seção de cada instrumento no arquivo (em português, como no app). */
-const SECTION_OF = Object.freeze({ piano: 'piano', drums: 'bateria', bass: 'baixo', lofi: 'lofi', lead: 'lead' });
+export const SECTION_OF = Object.freeze({ piano: 'piano', drums: 'bateria', bass: 'baixo', lofi: 'lofi', lead: 'lead' });
 const INSTRUMENT_OF_SECTION = Object.freeze({
   piano: 'piano', bateria: 'drums', drums: 'drums', baixo: 'bass', bass: 'bass', lofi: 'lofi', lead: 'lead',
 });
@@ -78,6 +81,8 @@ const DEFAULT_REST_MIDI = 60;
 const HIHAT_CLOSED_MIDI = DRUM_PIECES.find((piece) => piece.id === 'hihat').midi;
 const HIHAT_OPEN_MIDI = DRUM_PIECES.find((piece) => piece.id === 'hihat_open').midi;
 const MAX_ERRORS = 8;
+/** Seções de configuração (as outras são listas de notas, uma por instrumento). */
+const SETTINGS_SECTIONS = Object.freeze(['projeto', 'volume', 'reverb']);
 
 // ---------------------------------------------------------------- frações exatas
 function gcd(a, b) {
@@ -242,6 +247,9 @@ export function serializeProjectFile(settings, items) {
     '',
     '[volume]    # mixer, em % (100 = equilibrado)',
     ...INSTRUMENT_IDS.map((id) => `${pad(SECTION_OF[id], 8)}= ${settings.volumes[id]}`),
+    '',
+    '[reverb]    # eco de sala, em % (0 = seco)',
+    ...INSTRUMENT_IDS.map((id) => `${pad(SECTION_OF[id], 8)}= ${settings.reverbs[id]}`),
   ];
 
   for (const instrument of INSTRUMENT_IDS) {
@@ -290,9 +298,9 @@ export function parseProjectFile(text) {
     }
   });
 
-  const settings = { ...defaultSettings(), volumes: { ...defaultSettings().volumes } };
+  const settings = { ...defaultSettings(), volumes: { ...defaultSettings().volumes }, reverbs: { ...defaultSettings().reverbs } };
   for (const section of sections) {
-    if (section.name !== 'projeto' && section.name !== 'volume') continue;
+    if (!SETTINGS_SECTIONS.includes(section.name)) continue;
     for (const { text: line, lineNumber } of section.lines) {
       const match = /^([^=]+)=(.*)$/.exec(line);
       if (!match) {
@@ -302,10 +310,11 @@ export function parseProjectFile(text) {
       const key = normalizeKey(match[1]);
       const value = match[2].trim();
       try {
-        if (section.name === 'volume') {
+        if (section.name !== 'projeto') {
           const id = INSTRUMENT_OF_SECTION[key];
-          if (!id) throw new Error(`instrumento "${match[1].trim()}" desconhecido no [volume]`);
-          settings.volumes[id] = parseInteger(value, VOLUME, `volume de ${key}`);
+          if (!id) throw new Error(`instrumento "${match[1].trim()}" desconhecido no [${section.name}]`);
+          if (section.name === 'volume') settings.volumes[id] = parseInteger(value, VOLUME, `volume de ${key}`);
+          else settings.reverbs[id] = parseInteger(value, REVERB, `reverb de ${key}`);
         } else {
           if (!Object.hasOwn(HEADER_FIELDS, key)) throw new Error(`campo "${match[1].trim()}" desconhecido`);
           Object.assign(settings, HEADER_FIELDS[key](value));
@@ -330,10 +339,10 @@ export function parseProjectFile(text) {
   const { beatTicks } = meterInfo(settings.meter);
   const items = [];
   for (const section of sections) {
-    if (section.name === 'projeto' || section.name === 'volume') continue;
+    if (SETTINGS_SECTIONS.includes(section.name)) continue;
     const instrument = INSTRUMENT_OF_SECTION[section.name];
     if (!instrument) {
-      fail(section.lineNumber, `seção [${section.name}] desconhecida (projeto, volume, piano, bateria, baixo, lofi, lead)`);
+      fail(section.lineNumber, `seção [${section.name}] desconhecida (projeto, volume, reverb, piano, bateria, baixo, lofi, lead)`);
       continue;
     }
     for (const { text: line, lineNumber } of section.lines) {

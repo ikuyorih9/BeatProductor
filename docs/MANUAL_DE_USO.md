@@ -84,7 +84,7 @@ Quando aparecer *"Beat Productor rodando em http://127.0.0.1:8000"*, abra esse e
    1ª célula marca o começo.
 5. Troque para **Piano Acústico** e **arraste** na horizontal para criar notas longas (um acorde: C4, E4, G4).
 6. Aperte **▶ PLAY** (ou **Espaço**). Ajuste o **BPM** enquanto toca, se quiser.
-7. Marque **Loop**, digite **4** no campo ao lado e clique em **Exportar MP3**. O arquivo é baixado em seguida.
+7. Marque **Loop**, digite **4** no campo ao lado e clique em **EXPORTAR TUDO**. O arquivo é baixado em seguida.
 
 ---
 
@@ -92,9 +92,11 @@ Quando aparecer *"Beat Productor rodando em http://127.0.0.1:8000"*, abra esse e
 
 ```
 ┌──────────────────────────────── CABEÇALHO ─────────────────────────────────┐
-│ Instrumento│Compasso│BPM│Compassos│Célula│☐ Loop [n]│ Importar│Exportar… │
+│ Instrumento│Compasso│BPM│Compassos│Célula│☐ Loop [n]│ Projeto ▾│EXPORTAR… │
 ├──────────────────────────── BARRA DE EDIÇÃO ───────────────────────────────┤
-│ ✎/⬚ │UNIR│SEPARAR│🗑│Limpar│Limpar tudo│     ● Piano ━━○ 100%  ● Bateria …│
+│ ✎/⬚ │UNIR│SEPARAR│🗑│Limpar│Limpar tudo│Repetir compassos    Volumes ▾  │
+├──────────────────── MIXER (abre no botão Volumes) ─────────────────────────┤
+│ ● Piano [M][S]  Volume ━━○ 100%  Reverb ○━━ 0%  │ ● Bateria [M][S] …       │
 ├──────┬──────────────── régua (compassos) ──────────────────────────────────┤
 │ B5   │                                                                     │
 │ A#5  │               GRID DE MONTAGEM (piano roll)                         │
@@ -115,8 +117,8 @@ Quando aparecer *"Beat Productor rodando em http://127.0.0.1:8000"*, abra esse e
 | **Compassos** | Tamanho do grid (padrão 4, sem limite prático: até 999). **Cresce sozinho:** quando você põe uma nota ou pausa no último compasso, o grid ganha mais um, então sempre sobra um compasso vazio para continuar. Você pode mudar o número à mão quando quiser. Diminuir não apaga notas: elas reaparecem ao aumentar de novo. Desfazer (Ctrl+Z) não encolhe o grid. |
 | **Célula** | A **figura** de cada célula do grid, com o nome da partitura: `1/4` semínima ♩, `1/8` colcheia ♪, `1/8 tercina`, `1/16` semicolcheia (padrão), `1/16 tercina`. Um clique = uma nota dessa figura. Trocar a célula **não altera** as notas já criadas. |
 | **Loop** + número | Liga a repetição contínua da reprodução. O número ao lado (1 a 32) é a quantidade de repetições no arquivo exportado. |
-| **Importar** / **Exportar projeto** | Abre / salva o projeto inteiro num arquivo de texto (ver seção 6). |
-| **Exportar MP3** ▾ | Gera o arquivo de áudio no servidor e baixa no navegador (ver seção 5). O botão gera **MP3**; a **seta ▾** ao lado abre um menu com **Exportar como MP3** e **Exportar como WAV**. |
+| **Projeto ▾** | Menu com **Importar projeto** e **Exportar projeto**: abre / salva o projeto inteiro num arquivo de texto (ver seção 6). |
+| **EXPORTAR TUDO** / **EXPORTAR ESTE** ▾ | Gera o arquivo de áudio no servidor e baixa no navegador (ver seção 5). **TUDO** = todos os instrumentos; **ESTE** = só o instrumento selecionado. Os botões geram **MP3**; a **seta ▾** ao lado abre um menu com as duas opções em **MP3** e em **WAV**. |
 
 ### 3.2 Barra de edição e mixer
 
@@ -128,7 +130,11 @@ Quando aparecer *"Beat Productor rodando em http://127.0.0.1:8000"*, abra esse e
 | **🗑 (lixeira)** | Apaga as notas selecionadas. Só fica ativa quando há seleção (atalho **Delete**). |
 | **Limpar** | Apaga as notas e pausas do instrumento atual (pede confirmação). |
 | **Limpar tudo** | Apaga as notas e pausas de **todos** os instrumentos de uma vez (pede confirmação). |
-| **Mixer** | Um volume por instrumento, de 0% (mudo) a 200%. **100% já vem equilibrado**: os instrumentos (e cada peça da bateria) foram calibrados para soar com intensidade parecida, e a bateria soa **limpa** no 100% (sem saturar, mesmo com golpes simultâneos). A escala é perceptiva: **50% ≈ metade do volume percebido (−12 dB)**, **200% ≈ o dobro (+12 dB)**. Vale ao vivo e no MP3 exportado. **Duplo clique** no slider volta a 100%. A saída tem um limitador: mesmo com tudo no máximo, o som não distorce. |
+| **Repetir compassos** | Copia um trecho de compassos, de **todos** os instrumentos, logo em seguida. Escolha *do compasso*, *até o* e quantas *cópias*. O que vem depois é **empurrado** para a frente, nada é apagado. O painel já sugere os compassos da seleção ou, sem seleção, a música inteira. **Ctrl+Z** desfaz. |
+| **Volumes ▾** | Abre e fecha o **mixer** (volume, reverb, mudo e solo). Ele começa fechado, para sobrar espaço para o grid. Com mudo ou solo ligado, o botão fica destacado. |
+| **M** (mudo) / **S** (solo) | No mixer. **M** deixa de tocar o instrumento; **S** toca só ele (dá para ligar vários). Mudo vence solo. Servem só para **ouvir**: não mudam o arquivo exportado e não são salvos. Para tirar um instrumento do arquivo, ponha o volume em 0%. |
+| **Reverb** | No mixer. Eco de sala por instrumento, de 0% (seco, padrão) a 100%. Vale ao vivo e no arquivo exportado, e é salvo no projeto. Comece com 20–40%; no baixo e no bumbo, pouco ou nada. **Duplo clique** volta a 0%. |
+| **Volume** | No mixer. Um volume por instrumento, de 0% (mudo) a 200%. **100% já vem equilibrado**: os instrumentos (e cada peça da bateria) foram calibrados para soar com intensidade parecida, e a bateria soa **limpa** no 100% (sem saturar, mesmo com golpes simultâneos). A escala é perceptiva: **50% ≈ metade do volume percebido (−12 dB)**, **200% ≈ o dobro (+12 dB)**. Vale ao vivo e no MP3 exportado. **Duplo clique** no slider volta a 100%. A saída tem um limitador: mesmo com tudo no máximo, o som não distorce. |
 
 ### 3.3 Grid de montagem
 
@@ -308,9 +314,11 @@ naturalmente. Para deixar silêncio antes de repetir, use pausas (seção 4.2).
 
 ### 5.2 Exportar MP3 ou WAV
 1. (Opcional) Marque **Loop** e defina a **quantidade de repetições** (1 a 32).
-2. Clique em **Exportar MP3** — ou na **seta ▾** ao lado e escolha **Exportar como WAV**. O botão mostra
+2. Clique em **EXPORTAR TUDO** (todos os instrumentos) ou em **EXPORTAR ESTE** (só o instrumento selecionado no
+   cabeçalho). Para WAV, use a **seta ▾** ao lado. O botão mostra
    *"Gerando MP3…"* / *"Gerando WAV…"* enquanto o servidor sintetiza o áudio.
-3. O navegador baixa `beat-productor-AAAAMMDD-HHMMSS.mp3` (MP3 192 kbps, 44,1 kHz) ou `.wav`.
+3. O navegador baixa `beat-productor-AAAAMMDD-HHMMSS.mp3` (MP3 192 kbps, 44,1 kHz) ou `.wav`. No **EXPORTAR ESTE**, o nome
+   termina com o instrumento: `beat-productor-…-bateria.mp3`.
 
 | Formato | Quando usar |
 |---|---|
@@ -318,6 +326,13 @@ naturalmente. Para deixar silêncio antes de repetir, use pausas (seção 4.2).
 | **WAV** | Sem compressão (16 bits, 44,1 kHz, mono): para editar em outro programa (DAW) ou masterizar. |
 
 O conteúdo é o mesmo nos dois formatos.
+
+**EXPORTAR ESTE:**
+- O arquivo tem a **mesma passada do projeto inteiro**, com silêncio onde o instrumento não toca. Assim, os arquivos
+  de cada instrumento ficam alinhados quando você os coloca no mesmo ponto em outro programa.
+- Cada arquivo é normalizado sozinho (pico em −1 dBFS): o equilíbrio do mixer **entre** os instrumentos não é
+  mantido, então ajuste os volumes no outro programa.
+- Instrumento sem notas, ou com volume 0% no mixer, não é exportado: o app avisa.
 
 O que entra no arquivo:
 - Uma passada vai do início até o **FIM da música** (fim da última nota ou pausa), exatamente como no PLAY.
@@ -353,7 +368,7 @@ alguém, ou **escrever uma música inteira à mão** e importar, sem desenhar na
 # Linhas que começam com # são comentários.
 
 [projeto]
-versao      = 3
+versao      = 6
 bpm         = 90       # semínimas (♩) por minuto
 compasso    = 3/4
 compassos   = 8
@@ -368,6 +383,9 @@ bateria = 80
 baixo   = 100
 lofi    = 100
 lead    = 100
+
+[reverb]               # eco de sala, em % (0 = seco); pode faltar
+lofi    = 30
 
 [piano]
 # posição   nota  duração
@@ -385,9 +403,9 @@ lead    = 100
 3.3         surdo   1/4
 
 [baixo]
-1.1         C3    2
+1.1         E3    2
 1.3         G3    1
-1.4         A#3   1
+2.1         A#3   1
 ```
 
 Cada nota é uma linha **`posição  nota  duração  [pausa]`**, separadas por espaços:

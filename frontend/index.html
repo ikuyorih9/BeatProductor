@@ -14,7 +14,7 @@
 
     <!-- ===================== CABEÇALHO: a música ===================== -->
     <header class="flex flex-wrap items-end gap-x-2 gap-y-3 border-b border-slate-800 bg-slate-900 px-4 py-3">
-      <h1 class="mr-1 self-center text-lg font-bold tracking-widest text-sky-400">BEAT&nbsp;PRODUCTOR</h1>
+      <h1 class="app-title mr-1 self-center text-lg font-bold tracking-wide text-sky-400">BEAT&nbsp;PRODUCTOR</h1>
 
       <label class="control">
         <span class="control-label">Instrumento</span>
@@ -28,17 +28,17 @@
 
       <label class="control">
         <span class="control-label">BPM (♩)</span>
-        <input id="bpm-input" type="number" inputmode="numeric" class="control-input w-20" title="Semínimas (♩) por minuto, como na indicação de metrônomo da partitura. Em 6/8 com ♩. = N, use N × 1,5.">
+        <input id="bpm-input" type="number" inputmode="numeric" class="control-input w-16" title="Semínimas (♩) por minuto, como na indicação de metrônomo da partitura. Em 6/8 com ♩. = N, use N × 1,5.">
       </label>
 
       <label class="control">
         <span class="control-label">Compassos</span>
-        <input id="bars-input" type="number" inputmode="numeric" class="control-input w-20" title="Tamanho da sequência, em compassos">
+        <input id="bars-input" type="number" inputmode="numeric" class="control-input w-[4.5rem]" title="Tamanho da sequência, em compassos">
       </label>
 
       <label class="control">
         <span class="control-label">Célula</span>
-        <select id="division-select" class="control-input w-48" title="Figura de cada célula do grid — 1 clique = 1 dessa figura"></select>
+        <select id="division-select" class="control-input w-44" title="Figura de cada célula do grid — 1 clique = 1 dessa figura"></select>
       </label>
 
       <div class="control">
@@ -52,15 +52,23 @@
         </div>
       </div>
 
-      <div class="ml-auto flex items-end gap-2">
-        <button id="import-button" type="button" class="btn btn-secondary" title="Abrir um arquivo de projeto (.txt) — substitui o projeto atual">Importar</button>
-        <button id="export-project-button" type="button" class="btn btn-secondary" title="Baixar o projeto como arquivo de texto (editável e reimportável)">Exportar projeto</button>
+      <div class="header-actions ml-auto flex items-end gap-2">
+        <div id="project-group" class="export-group">
+          <button id="project-menu-button" type="button" class="btn btn-secondary" title="Abrir ou salvar o projeto num arquivo de texto" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">Projeto ▾</button>
+          <div id="project-menu" class="export-menu" role="menu" hidden>
+            <button id="import-button" type="button" class="export-option" role="menuitem">Importar projeto<span>abre um .txt e substitui o projeto atual</span></button>
+            <button id="export-project-button" type="button" class="export-option" role="menuitem">Exportar projeto<span>baixa um .txt editável, para reabrir depois</span></button>
+          </div>
+        </div>
         <div id="export-group" class="export-group">
-          <button id="export-button" type="button" class="btn btn-primary export-main" title="Gerar e baixar o MP3 da sequência">Exportar MP3</button>
+          <button id="export-button" type="button" class="btn btn-primary export-main" title="Gerar e baixar o MP3 com todos os instrumentos">EXPORTAR TUDO</button>
+          <button id="export-this-button" type="button" class="btn btn-primary export-middle" title="Gerar e baixar o MP3 só do instrumento selecionado">EXPORTAR ESTE</button>
           <button id="export-menu-button" type="button" class="btn btn-primary export-caret" title="Outros formatos (WAV)" aria-label="Outros formatos de exportação" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu">▾</button>
           <div id="export-menu" class="export-menu" role="menu" hidden>
-            <button type="button" class="export-option" role="menuitem" data-format="mp3">Exportar como MP3<span>arquivo menor</span></button>
-            <button type="button" class="export-option" role="menuitem" data-format="wav">Exportar como WAV<span>sem compressão, qualidade máxima</span></button>
+            <button type="button" class="export-option" role="menuitem" data-format="mp3" data-scope="all">Tudo em MP3<span>todos os instrumentos, arquivo menor</span></button>
+            <button type="button" class="export-option" role="menuitem" data-format="wav" data-scope="all">Tudo em WAV<span>todos os instrumentos, qualidade máxima</span></button>
+            <button type="button" class="export-option" role="menuitem" data-format="mp3" data-scope="this">Este em MP3<span class="export-this-name"></span></button>
+            <button type="button" class="export-option" role="menuitem" data-format="wav" data-scope="this">Este em WAV<span class="export-this-name"></span></button>
           </div>
         </div>
         <input id="import-file" type="file" accept=".txt,.beat,text/plain" class="hidden" aria-hidden="true" tabindex="-1">
@@ -68,7 +76,7 @@
     </header>
 
     <!-- ===================== BARRA DE EDIÇÃO + MIXER ===================== -->
-    <nav class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-slate-800 bg-slate-900/60 px-4 py-2" aria-label="Edição">
+    <nav class="edit-bar flex items-center gap-x-2 border-b border-slate-800 bg-slate-900/60 px-4 py-2" aria-label="Edição">
       <div class="segmented" role="group" aria-label="Ferramenta">
         <button id="tool-draw" type="button" class="segmented-btn" title="Desenhar notas (D)">✎ Desenhar</button>
         <button id="tool-select" type="button" class="segmented-btn" title="Selecionar arrastando um retângulo (S) — Shift+arrastar também seleciona">⬚ Selecionar</button>
@@ -79,10 +87,22 @@
       <button id="delete-button" type="button" class="btn btn-secondary btn-sm btn-icon" disabled title="Apagar as notas selecionadas (Delete)" aria-label="Apagar seleção">🗑</button>
       <button id="clear-button" type="button" class="btn btn-secondary btn-sm" title="Apagar as notas do instrumento selecionado">Limpar</button>
       <button id="clear-all-button" type="button" class="btn btn-secondary btn-sm" title="Apagar as notas de TODOS os instrumentos">Limpar tudo</button>
-      <span class="hidden text-[11px] text-slate-500 2xl:inline">Ctrl+C / Ctrl+V cola no cursor · arraste ou ↑↓←→ movem a seleção</span>
-
-      <div id="mixer" class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label="Mixer (volume por instrumento)"></div>
+      <span class="toolbar-divider" aria-hidden="true"></span>
+      <button id="repeat-button" type="button" class="btn btn-secondary btn-sm" title="Copiar um trecho de compassos, de todos os instrumentos, logo em seguida" aria-haspopup="dialog" aria-expanded="false" aria-controls="repeat-panel">Repetir compassos</button>
+      <button id="mixer-button" type="button" class="btn btn-secondary btn-sm mixer-button" title="Abrir ou fechar os volumes, o reverb, o mudo e o solo de cada instrumento" aria-expanded="false" aria-controls="mixer">Volumes ▾</button>
     </nav>
+    <form id="repeat-panel" class="repeat-panel" role="dialog" aria-label="Repetir compassos" hidden novalidate>
+      <div class="repeat-fields">
+        <label class="control"><span class="control-label">Do compasso</span><input id="repeat-from" type="number" inputmode="numeric" class="control-input"></label>
+        <label class="control"><span class="control-label">Até o</span><input id="repeat-to" type="number" inputmode="numeric" class="control-input"></label>
+        <label class="control"><span class="control-label">Cópias</span><input id="repeat-times" type="number" inputmode="numeric" class="control-input"></label>
+      </div>
+      <p>Copia todos os instrumentos logo em seguida. O que vem depois é empurrado, nada é apagado.</p>
+      <button id="repeat-apply" type="submit" class="btn btn-primary btn-sm">Repetir</button>
+    </form>
+
+    <!-- ===================== MIXER ===================== -->
+    <section id="mixer" class="mixer" hidden aria-label="Mixer (volume, reverb, mudo e solo por instrumento)"></section>
 
     <!-- ===================== PIANO ROLL ===================== -->
     <main id="roll-scroll" class="relative flex-1 overflow-auto" aria-label="Grid de montagem">
@@ -112,7 +132,7 @@
     </main>
 
     <!-- ===================== RODAPÉ (TRANSPORTE) ===================== -->
-    <footer class="grid grid-cols-3 items-center border-t border-slate-800 bg-slate-900 px-4 py-3">
+    <footer class="transport grid items-center border-t border-slate-800 bg-slate-900 px-4 py-3">
       <div class="text-xs text-slate-400">
         <span id="position-display" class="font-mono text-sm text-slate-200">1.1</span>
         <span class="mx-1 text-slate-600">|</span>
@@ -120,7 +140,7 @@
       </div>
       <div class="flex items-center justify-center gap-3">
         <button id="start-button" type="button" class="btn btn-secondary" title="Voltar ao início (Home)">⏮ INÍCIO</button>
-        <button id="play-button" type="button" class="btn btn-primary min-w-[8rem]" title="Tocar / pausar (Espaço)">▶ PLAY</button>
+        <button id="play-button" type="button" class="btn btn-primary play-button" title="Tocar / pausar (Espaço)">▶ PLAY</button>
         <button id="end-button" type="button" class="btn btn-secondary" title="Ir para o fim (End)">FIM ⏭</button>
       </div>
       <div id="status-display" class="text-right text-xs text-slate-500"></div>
@@ -136,7 +156,7 @@
     // se ainda assim falhar, mostra o que fazer em vez de deixar a tela sem resposta. Também cobre o
     // navegador rodando a versão antiga inteira do cache (o número de versão não bate).
     (function () {
-      var APP_BUILD = 12; // = APP_BUILD de js/config.js
+      var APP_BUILD = 15; // = APP_BUILD de js/config.js
       var KEY = 'beat-productor:recarregou';
       var failed = false;
       function started() { return !!window.__beatProductor && window.__beatProductor.build === APP_BUILD; }

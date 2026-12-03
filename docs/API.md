@@ -42,6 +42,7 @@ Cada evento:
 | `duration` | número | 0 < x ≤ 120 (segundos) |
 | `instrument` | texto | `piano`, `drums`, `bass`, `lofi` ou `lead`. O `bass` soa **duas oitavas** abaixo da `note` e aceita de `E3` para cima (`E3` → E1, 41 Hz; abaixo disso, 422 com mensagem clara) |
 | `gain` | número (opcional) | 0 ≤ x ≤ 4 — ganho linear do instrumento no mixer (padrão 1 = 100%; 0 = mudo; o app envia (volume%/100)², então 200% = 4). O servidor aplica por cima a calibração de cada instrumento e de cada peça da bateria. |
+| `reverb` | número (opcional) | 0 ≤ x ≤ 1 — quanto do instrumento vai para o reverb, depois do volume (padrão 0 = seco) |
 
 Campos desconhecidos são rejeitados. A duração total (`length × repetições`) não pode passar de **1800 s** (30 minutos).
 
@@ -80,7 +81,8 @@ curl -X POST http://127.0.0.1:8000/api/export \
 
 1. Cada nota é sintetizada com NumPy/SciPy (`backend/app/audio/instruments.py`), com os mesmos parâmetros
    dos timbres do navegador. Notas idênticas são renderizadas uma única vez (cache).
-2. Uma passada do padrão é mixada **com as caudas** que passam do fim (`renderer.render_pass`).
+2. Uma passada do padrão é mixada **com as caudas** que passam do fim (`renderer.render_pass`),
+   incluindo a cauda do reverb dos instrumentos que o usam (`reverb.py`, a mesma resposta do navegador).
 3. A passada é somada a cada `length` segundos (*overlap-add*), com deslocamentos em amostras inteiras:
    a cauda da volta N soa por cima do início da volta N+1, sem cortes (RNF03).
 4. O silêncio final é aparado (cauda de até 2 s), o pico é normalizado para **−1 dBFS** (sem clipping)

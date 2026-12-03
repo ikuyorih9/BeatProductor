@@ -4,8 +4,9 @@
  * Os controles escrevem na store; a store é a fonte da verdade e
  * re-sincroniza os controles (ex.: valor fora da faixa é corrigido no blur).
  */
-import { BARS, BPM, DIVISIONS, FALLBACK_DIVISION, INSTRUMENTS, LOOPS, METERS, VOLUME } from '../config.js';
+import { BARS, BPM, DIVISIONS, FALLBACK_DIVISION, INSTRUMENTS, LOOPS, METERS, REVERB, VOLUME } from '../config.js';
 import { divisionFitsMeter, toBoundedInt } from '../core/timing.js';
+import { audibleVolumes } from '../core/volume.js';
 import { byId, createElement } from './dom.js';
 import { showToast } from './toast.js';
 
@@ -32,44 +33,149 @@ function bindNumberInput(input, store, key, { MIN, MAX }) {
   });
 }
 
-/** Um canal do mixer por instrumento: ● Nome [slider] 100% (duplo clique volta a 100%). */
+/** Slider do mixer + valor em %. Duplo clique volta ao padrão. `key` = 'volumes' ou 'reverbs' na store. */
+function buildSlider(store, instrument, { id, key, what, range }) {
+  const slider = createElement('input', 'mixer-slider', {
+    type: 'range',
+    id: `${id}-${instrument.id}`,
+    min: String(range.MIN),
+    max: String(range.MAX),
+    step: '5',
+    'aria-label': `${what}: ${instrument.label}`,
+    title: `${what}: ${instrument.label} (duplo clique = ${range.DEFAULT}%)`,
+  });
+  slider.style.accentColor = instrument.color;
+  const value = createElement('span', 'mixer-value');
+  const set = (percent) => store.set({ [key]: { ...store.get()[key], [instrument.id]: percent } });
+  slider.addEventListener('input', () => set(Number(slider.value)));
+  slider.addEventListener('dblclick', () => set(range.DEFAULT));
+  const render = (percent) => {
+    if (Number(slider.value) !== percent) slider.value = String(percent);
+    value.textContent = `${percent}%`;
+  };
+  return { slider, value, render };
+}
+
+/** Botão M (mudo) ou S (solo). `key` = 'mutes' ou 'solos': lista dos instrumentos ligados. */
+function buildToggle(store, instrument, { key, letter, className, title }) {
+  const button = createElement('button', `mixer-toggle ${className}`, {
+    type: 'button', id: `${className.replace('mixer-', '')}-${instrument.id}`, text: letter, title, 'aria-label': `${title} (${instrument.label})`,
+  });
+  button.addEventListener('click', () => {
+    const list = store.get()[key];
+    store.set({ [key]: list.includes(instrument.id) ? list.filter((id) => id !== instrument.id) : [...list, instrument.id] });
+  });
+  return button;
+}
+
+/** Um canal por instrumento: nome, M e S à esquerda; volume e reverb à direita. */
 function buildMixer(container, store) {
-  const channels = {};
-  for (const instrument of INSTRUMENTS) {
-    const slider = createElement('input', 'mixer-slider', {
-      type: 'range',
-      id: `volume-${instrument.id}`,
-      min: String(VOLUME.MIN),
-      max: String(VOLUME.MAX),
-      step: '5',
-      'aria-label': `Volume: ${instrument.label}`,
-      title: `Volume: ${instrument.label} (duplo clique = 100%)`,
+  const channels = INSTRUMENTS.map((instrument) => {
+    const volume = buildSlider(store, instrument, { id: 'volume', key: 'volumes', what: 'Volume', range: VOLUME });
+    const reverb = buildSlider(store, instrument, { id: 'reverb', key: 'reverbs', what: 'Reverb', range: REVERB });
+    const mute = buildToggle(store, instrument, {
+      key: 'mutes', letter: 'M', className: 'mixer-mute', title: 'Mudo: não ouvir este instrumento (não muda o arquivo exportado)',
     });
-    slider.style.accentColor = instrument.color;
-    const value = createElement('span', 'mixer-value');
+    const solo = buildToggle(store, instrument, {
+      key: 'solos', letter: 'S', className: 'mixer-solo', title: 'Solo: ouvir só este instrumento (não muda o arquivo exportado)',
+    });
     const dot = createElement('span', 'mixer-dot');
     dot.style.background = instrument.color;
-    const name = createElement('span', '', { text: instrument.label.split(' ')[0] });
-    const channel = createElement('label', 'mixer-channel');
-    channel.append(dot, name, slider, value);
+    const name = createElement('span', 'mixer-name', { title: instrument.label });
+    name.append(dot, createElement('span', '', { text: instrument.label.split(' ')[0] }));
+    const buttons = createElement('span', 'mixer-buttons');
+    buttons.append(mute, solo);
+    const channel = createElement('div', 'mixer-channel', { role: 'group', 'aria-label': instrument.label });
+    channel.append(
+      name, createElement('span', 'mixer-caption', { text: 'Volume' }), volume.slider, volume.value,
+      buttons, createElement('span', 'mixer-caption', { text: 'Reverb' }), reverb.slider, reverb.value,
+    );
     container.appendChild(channel);
+    return { id: instrument.id, volume, reverb, mute, solo, channel };
+  });
 
-    const setVolume = (percent) => {
-      store.set({ volumes: { ...store.get().volumes, [instrument.id]: percent } });
-    };
-    slider.addEventListener('input', () => setVolume(Number(slider.value)));
-    slider.addEventListener('dblclick', () => setVolume(VOLUME.DEFAULT));
-    channels[instrument.id] = { slider, value, channel };
-  }
-
-  return (volumes) => {
-    for (const [id, { slider, value, channel }] of Object.entries(channels)) {
-      const percent = volumes[id];
-      if (Number(slider.value) !== percent) slider.value = String(percent);
-      value.textContent = `${percent}%`;
-      channel.classList.toggle('is-muted', percent === 0);
+  return ({ volumes, reverbs, mutes, solos }) => {
+    const audible = audibleVolumes(volumes, mutes, solos);
+    for (const { id, volume, reverb, mute, solo, channel } of channels) {
+      volume.render(volumes[id]);
+      reverb.render(reverbs[id]);
+      mute.setAttribute('aria-pressed', String(mutes.includes(id)));
+      solo.setAttribute('aria-pressed', String(solos.includes(id)));
+      channel.classList.toggle('is-muted', volumes[id] === 0);
+      channel.classList.toggle('is-silent', audible[id] === 0);
     }
   };
+}
+
+/** Botão que abre um menu: fecha ao escolher, ao clicar fora e no Esc; setas andam pelos itens. */
+function bindMenu(button, menu) {
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    if (open) menu.querySelector('[role=menuitem]').focus();
+  };
+  button.addEventListener('click', () => setOpen(menu.hidden));
+  menu.addEventListener('click', (event) => {
+    if (event.target.closest('[role=menuitem]')) setOpen(false);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!menu.hidden && !menu.contains(event.target) && !button.contains(event.target)) setOpen(false);
+  });
+  menu.addEventListener('keydown', (event) => {
+    const items = [...menu.querySelectorAll('[role=menuitem]')];
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      setOpen(false);
+      button.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+    }
+  });
+}
+
+/** Painel "Repetir compassos": abre com o trecho sugerido por `actions.getRepeatDefaults()`. */
+function bindRepeatPanel(store, actions) {
+  const button = byId('repeat-button');
+  const panel = byId('repeat-panel');
+  const from = byId('repeat-from');
+  const to = byId('repeat-to');
+  const times = byId('repeat-times');
+
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    const suggestion = actions.getRepeatDefaults();
+    from.value = String(suggestion.from);
+    to.value = String(suggestion.to);
+    times.value = '1';
+    for (const input of [from, to, times]) input.min = '1';
+    from.max = String(store.get().bars);
+    to.max = String(store.get().bars);
+    times.max = String(BARS.MAX);
+    // Posição fixa (a barra rola para o lado em tela estreita), sem sair da janela.
+    const anchor = button.getBoundingClientRect();
+    panel.style.top = `${anchor.bottom + 6}px`;
+    panel.style.left = `${Math.max(8, Math.min(anchor.left, window.innerWidth - panel.offsetWidth - 8))}px`;
+    from.select();
+  };
+  button.addEventListener('click', () => setOpen(panel.hidden));
+  panel.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (actions.onRepeat({ from: Number(from.value), to: Number(to.value), times: Number(times.value) })) setOpen(false);
+  });
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    setOpen(false);
+    button.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!panel.hidden && !panel.contains(event.target) && !button.contains(event.target)) setOpen(false);
+  });
+  window.addEventListener('resize', () => setOpen(false));
 }
 
 /**
@@ -85,6 +191,7 @@ export function initHeader(store, actions) {
   const loopCheckbox = byId('loop-checkbox');
   const loopsInput = byId('loops-input');
   const exportButton = byId('export-button');
+  const exportThisButton = byId('export-this-button');
   const exportMenuButton = byId('export-menu-button');
   const exportMenu = byId('export-menu');
   const exportProjectButton = byId('export-project-button');
@@ -126,34 +233,15 @@ export function initHeader(store, actions) {
   bindNumberInput(barsInput, store, 'bars', BARS);
   bindNumberInput(loopsInput, store, 'loops', LOOPS);
 
-  // Exportar: o botão principal gera MP3 (como sempre); a seta abre o menu com MP3 e WAV.
-  exportButton.addEventListener('click', () => actions.onExport('mp3'));
-  const setMenuOpen = (open) => {
-    exportMenu.hidden = !open;
-    exportMenuButton.setAttribute('aria-expanded', String(open));
-    if (open) exportMenu.querySelector('[role=menuitem]').focus();
-  };
-  exportMenuButton.addEventListener('click', () => setMenuOpen(exportMenu.hidden));
+  // Exportar: TUDO (todos os instrumentos) ou ESTE (só o selecionado), em MP3; a seta abre o menu com MP3 e WAV.
+  exportButton.addEventListener('click', () => actions.onExport('mp3', 'all'));
+  exportThisButton.addEventListener('click', () => actions.onExport('mp3', 'this'));
+  bindMenu(exportMenuButton, exportMenu);
+  bindMenu(byId('project-menu-button'), byId('project-menu'));
+  bindRepeatPanel(store, actions);
   exportMenu.addEventListener('click', (event) => {
     const option = event.target.closest('[data-format]');
-    if (!option) return;
-    setMenuOpen(false);
-    actions.onExport(option.dataset.format);
-  });
-  document.addEventListener('pointerdown', (event) => {
-    if (!exportMenu.hidden && !event.target.closest('#export-group')) setMenuOpen(false);
-  });
-  exportMenu.addEventListener('keydown', (event) => {
-    const items = [...exportMenu.querySelectorAll('[role=menuitem]')];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      setMenuOpen(false);
-      exportMenuButton.focus();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
-    }
+    if (option) actions.onExport(option.dataset.format, option.dataset.scope);
   });
   exportProjectButton.addEventListener('click', () => actions.onExportProject());
   importButton.addEventListener('click', () => importFile.click());
@@ -170,13 +258,29 @@ export function initHeader(store, actions) {
   clearButton.addEventListener('click', () => actions.onClear());
   clearAllButton.addEventListener('click', () => actions.onClearAll());
 
-  const renderMixer = buildMixer(byId('mixer'), store);
+  const mixer = byId('mixer');
+  const mixerButton = byId('mixer-button');
+  const renderMixer = buildMixer(mixer, store);
+  // O mixer começa fechado. Com mudo ou solo ligado, o botão avisa, para ninguém estranhar o silêncio.
+  const renderMixerButton = ({ mutes, solos }) => {
+    const active = [solos.length ? 'solo' : '', mutes.length ? 'mudo' : ''].filter(Boolean).join(' e ');
+    mixerButton.textContent = `Volumes${active ? ` (${active})` : ''} ${mixer.hidden ? '▾' : '▴'}`;
+    mixerButton.classList.toggle('btn-ready', active !== '');
+    mixerButton.setAttribute('aria-expanded', String(!mixer.hidden));
+  };
+  mixerButton.addEventListener('click', () => {
+    mixer.hidden = !mixer.hidden;
+    renderMixerButton(store.get());
+  });
+  const labelOf = Object.fromEntries(INSTRUMENTS.map((i) => [i.id, i.label]));
   const colorOf = Object.fromEntries(INSTRUMENTS.map((i) => [i.id, i.color]));
 
   function render(state) {
     instrumentSelect.value = state.instrument;
     // Faixa colorida = cor das notas do instrumento atual no grid.
     instrumentSelect.style.borderLeft = `6px solid ${colorOf[state.instrument]}`;
+    exportThisButton.title = `Gerar e baixar o MP3 só deste instrumento: ${labelOf[state.instrument]}`;
+    for (const name of exportMenu.querySelectorAll('.export-this-name')) name.textContent = `só ${labelOf[state.instrument]}`;
     meterSelect.value = state.meter;
     for (const option of divisionSelect.options) {
       option.disabled = !divisionFitsMeter(option.value, state.meter);
@@ -192,7 +296,8 @@ export function initHeader(store, actions) {
     if (document.activeElement !== bpmInput) bpmInput.value = String(state.bpm);
     if (document.activeElement !== barsInput) barsInput.value = String(state.bars);
     if (document.activeElement !== loopsInput) loopsInput.value = String(state.loops);
-    renderMixer(state.volumes);
+    renderMixer(state);
+    renderMixerButton(state);
   }
 
   render(store.get());
@@ -213,10 +318,13 @@ export function initHeader(store, actions) {
       deleteButton.disabled = selected === 0;
       deleteButton.classList.toggle('btn-danger-ready', selected > 0);
     },
-    setExporting(busy, format = 'mp3') {
+    setExporting(busy, format = 'mp3', scope = 'all') {
       exportButton.disabled = busy;
+      exportThisButton.disabled = busy;
       exportMenuButton.disabled = busy;
-      exportButton.textContent = busy ? `Gerando ${format.toUpperCase()}…` : 'Exportar MP3';
+      const progress = `Gerando ${format.toUpperCase()}…`;
+      exportButton.textContent = busy && scope === 'all' ? progress : 'EXPORTAR TUDO';
+      exportThisButton.textContent = busy && scope === 'this' ? progress : 'EXPORTAR ESTE';
     },
   };
 }

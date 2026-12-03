@@ -873,6 +873,44 @@ atualizadas nos dois lados.
 
 ---
 
+## 2026-12-03 — Exportar tudo ou só o instrumento selecionado
+
+**Pedido:** poder escolher entre EXPORTAR TUDO e EXPORTAR ESTE (só o instrumento selecionado).
+
+- Dois botões no lugar do "Exportar MP3"; a seta ▾ oferece as duas opções em MP3 e WAV.
+- `buildExportPayload(…, only)` filtra os eventos no navegador. A API não mudou.
+- O `length` continua sendo o FIM do projeto inteiro, para os arquivos de cada instrumento ficarem alinhados.
+- O servidor normaliza cada arquivo sozinho, então o equilíbrio entre instrumentos não é mantido (está no manual).
+- Instrumento sem notas ou com volume 0% dá um aviso com o nome dele. O arquivo leva o nome do instrumento no fim.
+
+`APP_BUILD` 13.
+
+---
+
+## 2026-12-03 — Reverb, mudo/solo, repetir compassos e ajustes visuais
+
+**Reverb:** um envio por instrumento, depois do volume, para um `ConvolverNode` único. A resposta ao impulso é calculada
+(ruído com semente, decaimento de 1,6 s, sem graves) com a mesma conta em `audio/reverb.js` e `audio/reverb.py`; um teste
+de cada lado confere as mesmas amostras. No servidor, a cauda entra na passada, então atravessa a volta do loop. Com 0% o
+som é idêntico ao de antes. Salvo no projeto e na seção `[reverb]` do arquivo (versão 6; arquivos sem ela abrem secos).
+
+**Mudo/solo:** só mudam o que se ouve (`audibleVolumes`). Não vão para o projeto nem para o arquivo exportado, para o
+EXPORTAR TUDO ser sempre tudo. Importar um projeto desliga os dois.
+
+**Repetir compassos:** `Sequence.repeatRange` insere as cópias e empurra o resto. Nota que cruza a emenda é cortada, e a
+última cópia fica com a sobra.
+
+**Bugs visuais corrigidos:** cabeçalho quebrando em duas linhas em 1280–1400 px (Importar/Exportar projeto foram para o
+menu "Projeto"); mixer numa faixa própria; "Chimbal fechado" cortado (coluna de teclas com 104 px); no celular, página
+vazando para o lado e rodapé sobreposto. Um teste E2E confere o layout de 390 a 1920 px.
+
+`APP_BUILD` 14.
+
+**Depois do uso:** o mixer sempre aberto poluía a tela. Agora ele começa fechado e abre no botão **Volumes**, que fica
+destacado se houver mudo ou solo ligado. A dica de atalhos saiu da barra (está no manual). `APP_BUILD` 15.
+
+---
+
 ## Resumo final
 
 | Requisito | Onde |
@@ -888,4 +926,4 @@ atualizadas nos dois lados.
 | RNF02 Sem build/dependências pesadas | Vanilla JS em ES Modules + Tailwind via CDN, zero pacotes npm |
 | RNF03 MP3 limpo, sem cortes no loop | overlap-add, normalização −1 dBFS, fades de borda |
 
-**Totais:** 184 testes pytest · 122 testes `node:test` · 49 verificações E2E em navegador real.
+**Totais:** 192 testes pytest · 133 testes `node:test` · 54 verificações E2E em navegador real.

@@ -3,23 +3,35 @@
  * Módulo puro: os mesmos limites do backend são checados aqui para dar
  * uma mensagem clara ANTES de chamar o servidor.
  */
-import { VOLUME } from '../config.js';
+import { INSTRUMENTS, VOLUME } from '../config.js';
 import { ticksToSeconds } from './timing.js';
 import { volumeToGain } from './volume.js';
 
 export const EXPORT_LIMITS = Object.freeze({ MAX_TOTAL_SECONDS: 1800, MAX_EVENTS: 50000 });
 
 /**
+ * @param {string|null} only id do instrumento a exportar sozinho; null = todos. Sozinho, o arquivo tem a
+ *   MESMA duração do projeto inteiro (fim da música de todos), para alinhar com os outros numa DAW.
  * @returns {{ ok: true, payload: object } | { ok: false, error: string }}
  */
-export function buildExportPayload(sequence, { bpm, loop, loops, volumes = {} }, format = 'mp3') {
+export function buildExportPayload(sequence, { bpm, loop, loops, volumes = {}, reverbs = {} }, format = 'mp3', only = null) {
+  const label = INSTRUMENTS.find((instrument) => instrument.id === only)?.label;
   // gain = volume do mixer na curva perceptiva (100 % → 1). A calibração entre instrumentos é feita no servidor.
-  const events = sequence.toEvents(bpm).map((event) => ({
+  const events = sequence.toEvents(bpm).filter((event) => only === null || event.instrument === only).map((event) => ({
     ...event,
     gain: Math.round(volumeToGain(volumes[event.instrument] ?? VOLUME.DEFAULT) * 10000) / 10000,
+    ...(reverbs[event.instrument] > 0 ? { reverb: reverbs[event.instrument] / 100 } : {}),
   }));
   if (events.length === 0) {
-    return { ok: false, error: 'Adicione pelo menos uma nota antes de exportar.' };
+    return {
+      ok: false,
+      error: only === null
+        ? 'Adicione pelo menos uma nota antes de exportar.'
+        : `${label} não tem notas para exportar. Escolha outro instrumento ou use EXPORTAR TUDO.`,
+    };
+  }
+  if (only !== null && events.every((event) => event.gain === 0)) {
+    return { ok: false, error: `${label} está com volume 0% no mixer: o arquivo sairia mudo.` };
   }
   if (events.length > EXPORT_LIMITS.MAX_EVENTS) {
     return { ok: false, error: `Sequência com notas demais (${events.length}; máximo ${EXPORT_LIMITS.MAX_EVENTS}).` };
@@ -51,6 +63,11 @@ export function describeApiError(status, body) {
   }
   if (typeof detail === 'string' && detail) return detail;
   return `O servidor respondeu com erro ${status}.`;
+}
+
+/** "beat-productor-X.mp3" + "bateria" → "beat-productor-X-bateria.mp3". */
+export function filenameWithSuffix(filename, suffix) {
+  return filename.replace(/(\.[^.]+)?$/, (extension) => `-${suffix}${extension}`);
 }
 
 /** Nome do arquivo a partir do cabeçalho Content-Disposition. */

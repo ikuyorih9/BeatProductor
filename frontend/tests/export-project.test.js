@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildExportPayload, describeApiError, filenameFromDisposition } from '../js/core/export.js';
+import { buildExportPayload, describeApiError, filenameFromDisposition, filenameWithSuffix } from '../js/core/export.js';
 import { defaultSettings, parseProject, sanitizeSettings, serializeProject } from '../js/core/project.js';
 import { Sequence } from '../js/core/sequence.js';
 
@@ -51,6 +51,32 @@ test('pausas estendem a passada exportada, mas não viram eventos', () => {
   assert.equal(payload.events.length, 1);
 });
 
+test('exportar só um instrumento: filtra as notas e mantém a duração do projeto inteiro', () => {
+  const seq = sequenceWithNote();
+  seq.addNote({ instrument: 'drums', midi: 62, start: 36, duration: 12 });
+  const all = buildExportPayload(seq, settings()).payload;
+  const piano = buildExportPayload(seq, settings(), 'wav', 'piano').payload;
+  assert.equal(all.events.length, 2);
+  assert.deepEqual(piano.events.map((event) => event.instrument), ['piano']);
+  assert.equal(piano.length, all.length); // alinha com os outros instrumentos
+  assert.equal(piano.format, 'wav');
+});
+
+test('exportar só um instrumento sem notas ou mudo é bloqueado com o nome dele', () => {
+  const empty = buildExportPayload(sequenceWithNote(), settings(), 'mp3', 'bass');
+  assert.equal(empty.ok, false);
+  assert.match(empty.error, /Baixo não tem notas/);
+  const volumes = { ...defaultSettings().volumes, piano: 0 };
+  const muted = buildExportPayload(sequenceWithNote(), settings({ volumes }), 'mp3', 'piano');
+  assert.equal(muted.ok, false);
+  assert.match(muted.error, /volume 0%/);
+});
+
+test('nome do arquivo de um instrumento leva o nome dele antes da extensão', () => {
+  assert.equal(filenameWithSuffix('beat-productor-1.mp3', 'bateria'), 'beat-productor-1-bateria.mp3');
+  assert.equal(filenameWithSuffix('beat', 'baixo'), 'beat-baixo');
+});
+
 test('só pausas não podem ser exportadas', () => {
   const seq = new Sequence(192);
   seq.addRest({ instrument: 'piano', midi: 60, start: 0, duration: 12 });
@@ -88,7 +114,7 @@ test('configurações salvas são saneadas', () => {
   );
   const valid = {
     instrument: 'lofi', division: '1/16T', meter: '6/8', bpm: 90, bars: 8, loop: true, loops: 7,
-    volumes: { piano: 50, drums: 0, bass: 80, lofi: 100, lead: 120 },
+    volumes: { piano: 50, drums: 0, bass: 80, lofi: 100, lead: 120 }, reverbs: { piano: 0, drums: 0, bass: 0, lofi: 0, lead: 0 },
   };
   assert.deepEqual(sanitizeSettings(valid), valid);
   // Projeto salvo antes do baixo existir: abre com o baixo em 100%.

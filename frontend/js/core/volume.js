@@ -7,3 +7,14 @@ export function volumeToGain(percent) {
   const ratio = Math.max(0, Number(percent) || 0) / 100;
   return ratio * ratio;
 }
+
+/**
+ * Volumes que se OUVEM com os botões M (mudo) e S (solo) do mixer: com algum solo ligado, só os
+ * instrumentos em solo soam; mudo sempre vence. Só muda a audição — o projeto e o arquivo exportado não.
+ */
+export function audibleVolumes(volumes, mutes = [], solos = []) {
+  return Object.fromEntries(Object.entries(volumes).map(([id, percent]) => {
+    const silent = mutes.includes(id) || (solos.length > 0 && !solos.includes(id));
+    return [id, silent ? 0 : percent];
+  }));
+}

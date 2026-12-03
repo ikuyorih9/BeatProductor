@@ -164,6 +164,38 @@ export class Sequence {
     return items.map((item) => this.addNote(item));
   }
 
+  /**
+   * REPETIR COMPASSOS: copia o trecho [from, to) de TODOS os instrumentos `times` vezes logo depois dele e
+   * empurra para a frente o que vinha em seguida (nada é apagado), como emendar fita.
+   * Uma nota que passa do fim do trecho é cortada na emenda; a última cópia fica com a sobra, porque é
+   * depois dela que a música continua.
+   * @returns {{ copied: number, pushed: number }} blocos criados e blocos empurrados
+   */
+  repeatRange(from, to, times = 1) {
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from) throw new Error(`Trecho inválido: ${from}–${to}`);
+    if (!Number.isInteger(times) || times < 1) throw new Error(`Repetições inválidas: ${times}`);
+    const span = to - from;
+    const segment = this.notes.filter((n) => n.start < to && n.start + n.duration > from);
+    if (segment.length === 0) return { copied: 0, pushed: 0 };
+
+    let pushed = 0;
+    this.notes = this.notes.map((n) => {
+      if (n.start >= to) {
+        pushed += 1;
+        return { ...n, start: n.start + span * times };
+      }
+      return n.start + n.duration > to ? { ...n, duration: to - n.start } : n;
+    });
+    for (let copy = 1; copy <= times; copy += 1) {
+      for (const { instrument, midi, kind, start, duration } of segment) {
+        const begin = Math.max(start, from);
+        const end = copy === times ? start + duration : Math.min(start + duration, to);
+        this.addNote({ instrument, midi, kind, start: begin + span * copy, duration: end - begin });
+      }
+    }
+    return { copied: segment.length * times, pushed };
+  }
+
   /** Insere um item com id já existente, removendo sobreposições na mesma linha. */
   _place(item) {
     assertItemShape(item);

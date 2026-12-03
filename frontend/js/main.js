@@ -6,12 +6,12 @@ import {
 } from './config.js';
 import { AudioEngine } from './audio/engine.js';
 import { AudioScheduler } from './audio/scheduler.js';
-import { buildExportPayload } from './core/export.js';
+import { buildExportPayload, filenameWithSuffix } from './core/export.js';
 import { computeLayout } from './core/layout.js';
 import { buildRange, isPlayable, playableRange } from './core/music.js';
 import { defaultSettings } from './core/project.js';
 import { UndoHistory } from './core/history.js';
-import { parseProjectFile, serializeProjectFile } from './core/project-file.js';
+import { parseProjectFile, SECTION_OF, serializeProjectFile } from './core/project-file.js';
 import {
   clampMove, copyItems, countMergeableGroups, countSplittable, pasteItems,
 } from './core/selection.js';
@@ -19,6 +19,7 @@ import { Sequence } from './core/sequence.js';
 import { createStore } from './core/store.js';
 import { formatClock, lengthInTicks, ticksToSeconds } from './core/timing.js';
 import { Transport } from './core/transport.js';
+import { audibleVolumes } from './core/volume.js';
 import { downloadBlob, requestExport } from './services/api.js';
 import { createAutosave, loadProject, saveProject } from './services/storage.js';
 import { byId } from './ui/dom.js';
@@ -33,8 +34,8 @@ const INSTRUMENT_LABEL = Object.fromEntries(INSTRUMENTS.map((i) => [i.id, i.labe
 
 // ---------------------------------------------------------------- estado (restaurado do último uso, se houver)
 const saved = loadProject();
-// `tool` (desenhar/selecionar) não é salva: o app sempre abre desenhando.
-const store = createStore({ ...(saved ? saved.settings : defaultSettings()), tool: 'draw' });
+// Estado só da tela, não salvo: a ferramenta (o app sempre abre desenhando) e os botões mudo/solo do mixer.
+const store = createStore({ ...(saved ? saved.settings : defaultSettings()), tool: 'draw', mutes: [], solos: [] });
 const range = buildRange(LOWEST_MIDI, OCTAVES);
 const rowIndex = new Map(range.map((midi, index) => [midi, index]));
 const gridLength = () => lengthInTicks(store.get().bars, store.get().meter);
@@ -68,9 +69,9 @@ let clipboard = null;
 
 // ---------------------------------------------------------------- desfazer / refazer (Ctrl+Z / Ctrl+Y)
 const notesSnapshot = () => JSON.stringify(sequence.toJSON());
-/** Configurações do projeto (tudo menos a ferramenta) — guardadas quando uma ação as muda (importar). */
+/** Configurações do projeto (sem o estado só da tela) — guardadas quando uma ação as muda (importar). */
 const projectSettings = () => {
-  const { tool, ...settings } = store.get();
+  const { tool, mutes, solos, ...settings } = store.get();
   return settings;
 };
 const undoHistory = new UndoHistory({ notes: notesSnapshot() });
@@ -127,7 +128,7 @@ function undoRedo(direction) {
 
 // ---------------------------------------------------------------- componentes
 const header = initHeader(store, {
-  onExport: (format) => exportSequence(format),
+  onExport: (format, scope) => exportSequence(format, scope),
   onExportProject: () => exportProjectFile(),
   onImportProject: (file) => importProjectFile(file),
   onMerge: () => mergeSelection(),
@@ -135,6 +136,8 @@ const header = initHeader(store, {
   onDelete: () => deleteSelection(),
   onClear: () => clearCurrentInstrument(),
   onClearAll: () => clearAll(),
+  getRepeatDefaults: () => suggestRepeatRange(),
+  onRepeat: (range) => repeatBars(range),
 });
 
 const keys = new PianoKeys(byId('piano-keys'), range, {
@@ -272,9 +275,13 @@ function seek(tick) {
   playhead.reveal(transport.tick, layout.pxPerTick);
 }
 
-function applyVolumes(volumes) {
+function applyMixer({ volumes, reverbs, mutes, solos }) {
   if (!engine) return;
-  for (const id of INSTRUMENT_IDS) engine.setVolume(id, volumes[id]);
+  const audible = audibleVolumes(volumes, mutes, solos);
+  for (const id of INSTRUMENT_IDS) {
+    engine.setVolume(id, audible[id]);
+    engine.setReverb(id, reverbs[id]);
+  }
 }
 
 // ---------------------------------------------------------------- estado derivado
@@ -444,6 +451,44 @@ function selectAll() {
   grid.setSelection(sequence.activeItems().filter((n) => n.instrument === instrument).map((n) => n.id));
 }
 
+/** Trecho sugerido no painel: os compassos da seleção ou, sem seleção, a música inteira. */
+function suggestRepeatRange() {
+  const barTicks = lengthInTicks(1, store.get().meter);
+  const selected = selectedItems();
+  const start = selected.length ? Math.min(...selected.map((n) => n.start)) : 0;
+  const end = selected.length ? Math.max(...selected.map((n) => n.start + n.duration)) : sequence.endTick();
+  return { from: Math.floor(start / barTicks) + 1, to: Math.ceil(end / barTicks) };
+}
+
+/** Copia os compassos `from` a `to` (de todos os instrumentos) `times` vezes logo em seguida. */
+function repeatBars({ from, to, times }) {
+  const { bars, meter } = store.get();
+  if (![from, to, times].every((n) => Number.isInteger(n) && n >= 1) || to < from || to > bars) {
+    showToast(`Escolha um trecho entre os compassos 1 e ${bars}, e pelo menos 1 cópia.`, 'error');
+    return false;
+  }
+  const added = (to - from + 1) * times;
+  const barTicks = lengthInTicks(1, meter);
+  // Havendo música depois do trecho, o grid cresce junto com o que foi empurrado.
+  const contentBars = Math.ceil(sequence.endTick() / barTicks);
+  const needed = Math.max(to, contentBars) + added;
+  if (needed > BARS.MAX) {
+    showToast(`Passaria de ${BARS.MAX} compassos. Use menos cópias.`, 'error');
+    return false;
+  }
+  const { copied } = sequence.repeatRange((from - 1) * barTicks, to * barTicks, times);
+  if (copied === 0) {
+    showToast('Não há notas nesses compassos para repetir.', 'error');
+    return false;
+  }
+  grid.clearSelection();
+  if (needed > bars) store.set({ bars: needed });
+  onSequenceChanged();
+  const range = from === to ? `Compasso ${from} copiado` : `Compassos ${from} a ${to} copiados`;
+  showToast(`${range} ${times === 1 ? '1 vez' : `${times} vezes`}. Ctrl+Z desfaz.`, 'success');
+  return true;
+}
+
 function clearCurrentInstrument() {
   const { instrument } = store.get();
   const count = sequence.activeItems().filter((n) => n.instrument === instrument).length;
@@ -504,7 +549,7 @@ async function importProjectFile(file) {
   if (transport.playing) transport.pause();
   grid.clearSelection();
   settingsBeforeChange = projectSettings(); // Ctrl+Z desfaz a importação inteira (notas e configurações)
-  store.set({ ...result.settings, tool: store.get().tool });
+  store.set({ ...result.settings, tool: store.get().tool, mutes: [], solos: [] });
   sequence.setLength(gridLength());
   transport.setGridLength(gridLength());
   sequence.loadJSON(result.items);
@@ -522,20 +567,26 @@ async function importProjectFile(file) {
 }
 
 let exporting = false;
-async function exportSequence(format = 'mp3') {
+/** @param {'all'|'this'} scope todos os instrumentos ou só o selecionado */
+async function exportSequence(format = 'mp3', scope = 'all') {
   if (exporting) return;
-  const result = buildExportPayload(sequence, store.get(), format);
+  const only = scope === 'this' ? store.get().instrument : null; // fixado agora: pode mudar durante a geração
+  const result = buildExportPayload(sequence, store.get(), format, only);
   if (!result.ok) {
     showToast(result.error, 'error');
     return;
   }
   exporting = true;
-  header.setExporting(true, format);
+  header.setExporting(true, format, scope);
   try {
-    const { blob, filename } = await requestExport(result.payload);
+    const response = await requestExport(result.payload);
+    const { blob } = response;
+    const filename = only ? filenameWithSuffix(response.filename, SECTION_OF[only]) : response.filename;
     downloadBlob(blob, filename);
     const reps = result.payload.loop ? ` (${result.payload.loops} loops)` : '';
-    showToast(`${format.toUpperCase()} gerado${reps}: ${filename}`, 'success');
+    const { mutes, solos } = store.get();
+    const note = mutes.length + solos.length > 0 ? ' (mudo e solo não mudam o arquivo)' : '';
+    showToast(`${format.toUpperCase()} gerado${reps}: ${filename}${note}`, 'success');
   } catch (error) {
     showToast(`Falha na exportação: ${error.message}`, 'error');
   } finally {
@@ -560,7 +611,7 @@ store.subscribe((state, _previous, changed) => {
     syncLength();
   }
   if (has('loop')) transport.setLoop(state.loop);
-  if (has('volumes')) applyVolumes(state.volumes);
+  if (has('volumes') || has('reverbs') || has('mutes') || has('solos')) applyMixer(state);
   if (has('bpm') || has('division') || has('bars') || has('meter')) relayout();
   if (has('instrument')) {
     keys.render(state.instrument);
@@ -692,7 +743,7 @@ window.__beatProductor = {
 };
 
 keys.render(store.get().instrument);
-applyVolumes(store.get().volumes);
+applyMixer(store.get());
 relayout();
 revealPlayableRows(store.get().instrument);
 updateStatus();

@@ -3,16 +3,18 @@
  *
  * Cadeia: voz → kill-gain (cortes suaves; na bateria, calibração da peça)
  *         → canal do instrumento (calibração × volume do mixer)
- *         → master → compressor leve → limitador suave (teto em −0,2 dBFS) → saída.
+ *         → master (e, conforme o reverb do instrumento, → envio → reverb → master)
+ *         → compressor leve → limitador suave (teto em −0,2 dBFS) → saída.
  *
  * Ganho na cadeia (medido): o master deixa folga para o mixer reforçar até 200% sem que o
  * compressor "devolva" o reforço; o limitador suave só atua nos picos e garante que a saída
  * nunca passe de 0 dBFS (sem distorção digital), mesmo com tudo no máximo.
  */
-import { INSTRUMENT_TRIM, VOLUME } from '../config.js';
+import { INSTRUMENT_TRIM, REVERB, VOLUME } from '../config.js';
 import { drumPieceForMidi } from '../core/music.js';
 import { volumeToGain } from '../core/volume.js';
 import { INSTRUMENT_FACTORIES, prepareDrums, seededNoise } from './instruments.js';
+import { createReverb } from './reverb.js';
 
 const MAX_VOICES = 96;
 const FADE_SECONDS = 0.02;
@@ -84,11 +86,19 @@ export class AudioEngine {
 
     // Um canal por instrumento: o volume muda ao vivo, inclusive em notas já soando.
     this.buses = {};
+    // Envio ao reverb depois do volume: mudo/solo e o slider valem também para a cauda.
+    this.sends = {};
+    this.reverb = createReverb(this.context);
+    this.reverb.connect(this.master);
     for (const instrument of Object.keys(INSTRUMENT_FACTORIES)) {
       const bus = this.context.createGain();
       bus.gain.value = (INSTRUMENT_TRIM[instrument] ?? 1) * volumeToGain(VOLUME.DEFAULT);
       bus.connect(this.master);
       this.buses[instrument] = bus;
+      const send = this.context.createGain();
+      send.gain.value = REVERB.DEFAULT / 100;
+      bus.connect(send).connect(this.reverb);
+      this.sends[instrument] = send;
     }
 
     this.noiseBuffer = createNoiseBuffer(this.context);
@@ -101,11 +111,20 @@ export class AudioEngine {
   setVolume(instrument, percent) {
     const bus = this.buses[instrument];
     if (!bus) return;
-    const target = (INSTRUMENT_TRIM[instrument] ?? 1) * volumeToGain(percent);
+    this._ramp(bus.gain, (INSTRUMENT_TRIM[instrument] ?? 1) * volumeToGain(percent));
+  }
+
+  /** Reverb do instrumento em % (0 = seco). */
+  setReverb(instrument, percent) {
+    const send = this.sends[instrument];
+    if (send) this._ramp(send.gain, percent / 100);
+  }
+
+  _ramp(param, target) {
     const now = this.context.currentTime;
-    bus.gain.cancelScheduledValues(now);
-    bus.gain.setValueAtTime(bus.gain.value, now);
-    bus.gain.linearRampToValueAtTime(target, now + 0.03);
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+    param.linearRampToValueAtTime(target, now + 0.03);
   }
 
   /** Relógio do áudio em segundos — base de tempo única do app. */

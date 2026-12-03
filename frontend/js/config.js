@@ -13,7 +13,7 @@
  * antigos do cache, o número não bate e a página busca os arquivos de novo (ver index.html).
  * Aumente junto com APP_BUILD do index.html quando os módulos mudarem (um teste confere).
  */
-export const APP_BUILD = 12;
+export const APP_BUILD = 15;
 
 export const TICKS_PER_BEAT = 12; // ticks por semínima
 /** Ticks de uma semibreve (4 semínimas) — base para converter figuras: 1/8 de semibreve = 6 ticks. */
@@ -67,6 +67,8 @@ export const LOOPS = Object.freeze({ MIN: 1, MAX: 32, DEFAULT: 4 });
  * Curva perceptiva: ganho = (% / 100)² → 50% ≈ −12 dB, 150% ≈ +7 dB, 200% ≈ +12 dB.
  */
 export const VOLUME = Object.freeze({ MIN: 0, MAX: 200, DEFAULT: 100 });
+/** Reverb de cada instrumento, em % do som (já com o volume) enviado à sala. 0 = seco. */
+export const REVERB = Object.freeze({ MIN: 0, MAX: 100, DEFAULT: 0 });
 
 /** Faixa de notas: 3 oitavas, de C3 (MIDI 48) até B5 (MIDI 83). */
 export const LOWEST_MIDI = 48;

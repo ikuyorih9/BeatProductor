@@ -171,7 +171,7 @@ test('arquivo exportado com as 18 peças volta idêntico, sem avisos', () => {
   const seq = new Sequence(192);
   DRUM_PIECES.forEach((piece, i) => seq.addNote({ instrument: 'drums', midi: piece.midi, start: i * 3, duration: 3 }));
   const text = serializeProjectFile(defaultSettings(), seq.toJSON());
-  assert.match(text, /versao\s+= 5/);
+  assert.match(text, /versao\s+= 6/);
   assert.match(text, /# prato de ataque/);
   assert.match(text, /# chimbal fechado/);
   assert.match(text, /# chimbal aberto/);

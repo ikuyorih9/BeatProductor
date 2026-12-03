@@ -20,6 +20,7 @@ import numpy as np
 from ..core.config import DRUM_PIECE_TRIM, INSTRUMENT_TRIM, MAX_TAIL_SECONDS, SAMPLE_RATE, TARGET_PEAK
 from ..core.music import drum_piece_for_midi, note_to_midi
 from .instruments import render_note
+from .reverb import apply_reverb
 
 SILENCE_THRESHOLD = 10 ** (-70 / 20)  # -70 dBFS
 
@@ -31,6 +32,7 @@ class Event:
     duration: float
     instrument: str
     gain: float = 1.0
+    reverb: float = 0.0  # envio ao reverb (0 = seco, 1 = 100%), depois do volume
 
 
 #: Fade (s) de uma peça da bateria cortada por um golpe novo: termina quando o golpe novo começa, que
@@ -68,7 +70,7 @@ def render_pass(events: Iterable[Event], length: float, sr: int = SAMPLE_RATE, w
     """Renderiza uma passada do padrão. O array pode ser maior que `length` (caudas).
     `wrap`: a passada é seguida por outra (loop): as caudas da bateria são cortadas pela volta seguinte."""
     pattern_samples = int(round(length * sr))
-    rendered: list[tuple[int, np.ndarray, float]] = []
+    rendered: list[tuple[int, np.ndarray, float, float]] = []
     cache: dict[tuple[str, int, int], np.ndarray] = {}
     drum_hits: list[tuple[int, int, str]] = []
     end = pattern_samples
@@ -82,26 +84,34 @@ def render_pass(events: Iterable[Event], length: float, sr: int = SAMPLE_RATE, w
         start = int(round(event.time * sr))
         if event.instrument == "drums":
             drum_hits.append((len(rendered), start, choke_group(midi)))
-        rendered.append((start, cache[key], _scale(event.instrument, midi, event.gain)))
+        rendered.append((start, cache[key], _scale(event.instrument, midi, event.gain), event.reverb))
 
     fade = max(1, int(round(CHOKE_FADE * sr)))
     for index, cut in _choke_points(drum_hits, pattern_samples, wrap).items():
-        start, voice, scale = rendered[index]
+        start, voice, scale, reverb = rendered[index]
         keep = cut - start
         if keep >= len(voice):
             continue
         choked = voice[:keep].copy()
         ramp = min(fade, keep)
         choked[keep - ramp:] *= (1.0 - np.arange(ramp) / ramp).astype(np.float32)
-        rendered[index] = (start, choked, scale)
+        rendered[index] = (start, choked, scale, reverb)
 
-    for start, voice, _ in rendered:
+    for start, voice, _, _ in rendered:
         end = max(end, start + len(voice))
     buffer = np.zeros(end, dtype=np.float32)
-    for start, voice, scale in rendered:
+    wet = any(scale > 0 and reverb > 0 for _, _, scale, reverb in rendered)
+    send = np.zeros(end, dtype=np.float32) if wet else None
+    for start, voice, scale, reverb in rendered:
         if scale > 0:
             buffer[start:start + len(voice)] += voice * np.float32(scale)
-    return buffer
+            if reverb > 0:
+                send[start:start + len(voice)] += voice * np.float32(scale * reverb)
+    if send is None:
+        return buffer
+    tail = apply_reverb(send, sr)  # mais longo que a passada: a cauda soa por cima da volta seguinte
+    tail[:end] += buffer
+    return tail
 
 
 def _scale(instrument: str, midi: int, gain: float) -> float:

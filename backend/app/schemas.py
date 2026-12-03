@@ -15,6 +15,7 @@ Exemplo de corpo do POST /api/export:
 
 Tempos em segundos. `length` é a duração de UMA passada do padrão.
 `gain` (opcional, padrão 1.0) é o volume do instrumento escolhido no mixer.
+`reverb` (opcional, padrão 0) é o quanto do instrumento vai para o reverb.
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ class NoteEvent(BaseModel):
     duration: float = Field(gt=0, le=MAX_NOTE_SECONDS, description="Duração (s)")
     instrument: Instrument
     gain: float = Field(default=1.0, ge=0, le=MAX_GAIN, description="Ganho linear (0 = mudo, 1 = 100%, 4 = 200%)")
+    reverb: float = Field(default=0.0, ge=0, le=1, description="Envio ao reverb (0 = seco, 1 = 100%)")
 
     @field_validator("note")
     @classmethod

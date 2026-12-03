@@ -4,7 +4,7 @@
  */
 
 :root {
-  --keys-width: 88px;
+  --keys-width: 104px; /* cabe o nome mais longo da bateria: "Chimbal fechado" */
   --row-height: 22px;
   --grid-bg: #0b1220;
   --grid-bg-black: #070c17;
@@ -50,9 +50,10 @@ html, body { height: 100%; }
 .btn-ready { border-color: #facc15; color: #fde68a; }
 .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; }
 
-/* Exportar: botão principal (MP3) + seta que abre o menu de formatos. */
+/* Exportar: TUDO | ESTE (MP3) + seta que abre o menu de formatos. */
 .export-group { position: relative; display: flex; }
 .export-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.export-middle { border-radius: 0; border-left: 1px solid #0369a1; }
 .export-caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid #0369a1; padding: 0 7px; }
 .export-menu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 240px; padding: 4px;
@@ -71,11 +72,45 @@ html, body { height: 100%; }
 .toolbar-divider { width: 1px; height: 20px; margin: 0 4px; background: #334155; }
 
 /* ---------- Mixer ---------- */
-.mixer-channel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #cbd5e1; }
+.mixer {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(212px, 1fr); flex: none;
+  overflow-x: auto; border-bottom: 1px solid #1e293b; background: rgba(15, 23, 42, .6);
+}
+.mixer[hidden] { display: none; }
+/* Sempre à vista, mesmo quando a barra de edição rola para o lado (celular). */
+.mixer-button { position: sticky; right: 0; margin-left: auto; }
+.mixer-channel {
+  display: grid; grid-template-columns: 62px auto minmax(40px, 1fr) 36px; align-items: center; gap: 4px 8px;
+  padding: 6px 12px; font-size: 12px; color: #cbd5e1;
+}
+.mixer-channel + .mixer-channel { border-left: 1px solid #1e293b; }
+.mixer-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.mixer-caption { font-size: 11px; color: #94a3b8; }
+.mixer-buttons { display: flex; gap: 4px; }
+.mixer-toggle {
+  width: 24px; height: 20px; border-radius: 4px; border: 1px solid #334155; background: #1e293b;
+  color: #94a3b8; font-size: 11px; font-weight: 700; line-height: 1;
+}
+.mixer-toggle:hover { color: #f1f5f9; border-color: #64748b; }
+.mixer-toggle:focus-visible { outline: 2px solid #0ea5e9; outline-offset: 1px; }
+.mixer-mute[aria-pressed="true"] { background: #be123c; border-color: #f43f5e; color: #fff; }
+.mixer-solo[aria-pressed="true"] { background: #facc15; border-color: #facc15; color: #0f172a; }
+.mixer-channel.is-silent .mixer-name, .mixer-channel.is-silent .mixer-slider { opacity: .4; }
 .mixer-dot { width: 8px; height: 8px; border-radius: 9999px; flex: none; }
-.mixer-slider { width: 84px; height: 4px; cursor: pointer; }
-.mixer-value { width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: #94a3b8; }
+.mixer-slider { width: 100%; min-width: 0; height: 4px; cursor: pointer; }
+.mixer-value { width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: #94a3b8; }
 .mixer-channel.is-muted .mixer-value { color: #f43f5e; }
+
+/* ---------- Repetir compassos ---------- */
+.repeat-panel {
+  position: fixed; z-index: 60; width: 320px; max-width: calc(100vw - 16px); padding: 12px;
+  background: #0f172a; border: 1px solid #334155; border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+}
+.repeat-panel[hidden] { display: none; }
+.repeat-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.repeat-fields .control-input { width: 100%; }
+.repeat-panel p { margin: 10px 0; font-size: 12px; line-height: 1.4; color: #94a3b8; }
+.repeat-panel .btn { width: 100%; }
 
 /* ---------- Seletor de ferramenta (segmented) ---------- */
 .segmented { display: flex; height: 30px; border: 1px solid #334155; border-radius: 6px; overflow: hidden; }
@@ -197,6 +232,33 @@ html, body { height: 100%; }
 .toast-error { border-color: #f43f5e; background: #3b0d17; }
 .toast-success { border-color: #22c55e; background: #0d2b18; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Barra de edição, rodapé e telas menores ---------- */
+/* Uma linha só: em tela estreita ela rola para o lado, sem empurrar o grid para baixo. */
+.edit-bar { flex: none; overflow-x: auto; scrollbar-width: none; }
+.edit-bar::-webkit-scrollbar { display: none; }
+.edit-bar > * { flex: none; }
+.transport { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; }
+.play-button { min-width: 128px; }
+
+/* Notebook pequeno: sem o título, o cabeçalho cabe numa linha (o nome continua na aba). */
+@media (max-width: 1339px) {
+  .app-title { display: none; }
+}
+@media (max-width: 767px) {
+  header { gap: 8px !important; padding: 8px !important; }
+  .header-actions { width: 100%; margin-left: 0; }
+  .header-actions .btn { padding: 0 8px; font-size: 12px; }
+  .header-actions > #export-group { flex: 1; }
+  .export-main, .export-middle { flex: 1; }
+  #project-menu { left: 0; right: auto; }
+  .edit-bar { padding: 6px 8px !important; }
+  .mixer-button { box-shadow: 0 0 0 8px #0a1124; } /* esconde os botões que passam por trás */
+  .transport { grid-template-columns: auto 1fr; padding: 8px !important; }
+  .transport .btn { padding: 0 8px; font-size: 12px; }
+  .play-button { min-width: 84px; }
+  #status-display { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }

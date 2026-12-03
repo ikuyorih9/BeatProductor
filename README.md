@@ -12,7 +12,7 @@
   <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white">
   <img alt="HTML5" src="https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white">
   <br>
-  <img alt="Testes" src="https://img.shields.io/badge/testes-335%20passando-22c55e">
+  <img alt="Testes" src="https://img.shields.io/badge/testes-379%20passando-22c55e">
   <img alt="Lançador Windows" src="https://img.shields.io/badge/Windows-BeatProductor.exe-0078D6?logo=windows&logoColor=white">
   <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-blue">
   <img alt="Idioma" src="https://img.shields.io/badge/idioma-pt--BR-009c3b">
@@ -43,7 +43,8 @@ criar notas, ouve na hora pelo navegador e exporta o resultado em **MP3**.
   - mover a seleção arrastando ou com as setas;
   - **Ctrl+C / Ctrl+V**;
   - **Ctrl+Z** desfaz e **Ctrl+Y** refaz.
-- **Mixer** com volume por instrumento, já calibrado para soar equilibrado, com limitador que impede distorção.
+- **Repetir compassos** de todos os instrumentos de uma vez.
+- **Mixer** com volume, **reverb**, **mudo** e **solo** por instrumento, já calibrado para soar equilibrado, com limitador que impede distorção.
 - **Loop** sem cortes entre as repetições, tanto no navegador quanto no MP3 exportado.
 - **Arquivo de projeto em texto:** exporte, edite à mão (ou escreva uma música inteira) e importe de volta, exatamente igual.
 - **Salvamento automático** no navegador.
@@ -120,7 +121,7 @@ No fim, o script espera o `/api/health` responder.
 
 1. Escolha um **Instrumento** e clique no grid para criar notas. Arraste para fazer notas longas.
 2. Aperte **▶ PLAY** (ou **Espaço**).
-3. Marque **Loop**, escolha quantas repetições e clique em **Exportar MP3** (ou na seta ▾ → **Exportar como WAV**).
+3. Marque **Loop**, escolha quantas repetições e clique em **EXPORTAR TUDO** (ou **EXPORTAR ESTE**, só o instrumento selecionado; WAV na seta ▾).
 
 O passo a passo completo está no [Manual de uso](docs/MANUAL_DE_USO.md).
 
@@ -132,9 +133,9 @@ powershell -ExecutionPolicy Bypass -File scripts\test.ps1   # ou: scripts/test.s
 
 | Suíte | Quantidade |
 |---|---|
-| Backend (pytest) | 171 testes |
-| Frontend (`node:test`) | 116 testes |
-| E2E (Chrome/Edge headless) | 48 verificações |
+| Backend (pytest) | 192 testes |
+| Frontend (`node:test`) | 133 testes |
+| E2E (Chrome/Edge headless) | 54 verificações |
 
 O E2E abre o app num navegador real e testa com cliques, arrastes e teclas de verdade. Ele confere também o
 áudio sintetizado (equilíbrio, ausência de distorção) e uma exportação MP3 completa.

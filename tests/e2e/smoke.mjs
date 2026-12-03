@@ -175,7 +175,7 @@ await check('cabeçalho tem valores padrão', async () => {
   assert.equal(await evaluate('document.getElementById("bpm-input").value'), '120');
   assert.equal(await evaluate('document.getElementById("division-select").value'), '1/16');
   assert.equal(await evaluate('document.getElementById("meter-select").value'), '4/4');
-  assert.equal(await evaluate('document.querySelectorAll("#mixer input[type=range]").length'), 5);
+  assert.equal(await evaluate('document.querySelectorAll("#mixer input[type=range]").length'), 10);
   assert.equal(await evaluate('document.getElementById("instrument-select").options.length'), 5);
   assert.equal(await evaluate('document.getElementById("loops-input").disabled'), true);
 });
@@ -922,6 +922,94 @@ await check('projeto é salvo e restaurado após recarregar a página', async ()
 });
 
 let projectFile = null;
+await check('mixer: M silencia, S deixa só o escolhido, e nada disso entra no projeto', async () => {
+  const gains = 'Object.fromEntries(Object.entries(window.__beatProductor.audio.buses).map(([id, bus]) => [id, bus.gain.value > 0.001]))';
+  assert.equal(await evaluate('document.getElementById("mixer").hidden'), true, 'o mixer começa fechado');
+  await clickElement('#mixer-button');
+  await waitFor('!document.getElementById("mixer").hidden', 2000, 'mixer aberto');
+  await clickElement('#mute-piano');
+  await sleep(150);
+  assert.deepEqual(await evaluate(gains), { piano: false, drums: true, bass: true, lofi: true, lead: true });
+  await clickElement('#mute-piano');
+  await clickElement('#solo-bass');
+  await sleep(150);
+  assert.deepEqual(await evaluate(gains), { piano: false, drums: false, bass: true, lofi: false, lead: false });
+  assert.equal(await evaluate('window.__beatProductor.store.get().volumes.piano'), 100);
+  assert.equal(await evaluate('document.getElementById("solo-bass").getAttribute("aria-pressed")'), 'true');
+  // Fechado com solo ligado: o botão avisa.
+  await clickElement('#mixer-button');
+  assert.equal(await evaluate('document.getElementById("mixer").hidden'), true);
+  assert.match(await evaluate('document.getElementById("mixer-button").textContent'), /solo/);
+  await clickElement('#mixer-button');
+  await clickElement('#solo-bass');
+  await clickElement('#mixer-button');
+  await sleep(150);
+  assert.deepEqual(await evaluate(gains), { piano: true, drums: true, bass: true, lofi: true, lead: true });
+});
+
+await check('reverb: o slider liga o envio, e a cauda soa depois da nota (motor real)', async () => {
+  await setControl('reverb-lofi', 40);
+  await sleep(150);
+  assert.ok(Math.abs(await evaluate('window.__beatProductor.audio.sends.lofi.gain.value') - 0.4) < 0.01);
+  await setControl('reverb-lofi', 0);
+  const [dry, wet] = await evaluate(`(async () => {
+    const { AudioEngine } = await import('./js/audio/engine.js');
+    const levels = [];
+    for (const amount of [0, 1]) {
+      const ctx = new OfflineAudioContext(1, 44100 * 2, 44100);
+      const engine = new AudioEngine(ctx);
+      engine.sends.drums.gain.value = amount;
+      engine.playNote({ instrument: 'drums', midi: 58, when: 0.05, duration: 0.1 });
+      const data = (await ctx.startRendering()).getChannelData(0).subarray(22050, 44100);
+      levels.push(Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length));
+    }
+    return levels;
+  })()`);
+  assert.ok(dry < 1e-4 && wet > 1e-3, `seco ${dry}, com reverb ${wet}`);
+});
+
+await check('Repetir compassos copia o trecho de todos os instrumentos; Ctrl+Z desfaz', async () => {
+  const before = await evaluate('JSON.stringify(window.__beatProductor.sequence.toJSON())');
+  await evaluate('document.activeElement?.blur()');
+  await clickElement('#repeat-button');
+  await waitFor('!document.getElementById("repeat-panel").hidden', 2000, 'painel aberto');
+  await setControl('repeat-from', 1);
+  await setControl('repeat-to', 1);
+  await setControl('repeat-times', 2);
+  const { expected, got } = await evaluate(`(() => {
+    const { sequence } = window.__beatProductor;
+    const inBar = (bar) => sequence.notes.filter(n => n.start >= bar * 48 && n.start < (bar + 1) * 48)
+      .map(n => [n.instrument, n.midi, n.start - bar * 48].join()).sort().join(' ');
+    const expected = inBar(0);
+    document.getElementById('repeat-apply').click();
+    return { expected, got: [inBar(0), inBar(1), inBar(2)] };
+  })()`);
+  assert.ok(expected.length > 0, 'o compasso 1 está vazio');
+  assert.deepEqual(got.map((bar) => expected.split(' ').every((note) => bar.split(' ').includes(note))), [true, true, true]);
+  assert.equal(await evaluate('document.getElementById("repeat-panel").hidden'), true);
+  await evaluate('document.activeElement?.blur()');
+  await pressKey('KeyZ', 'z', 90, CTRL);
+  await waitFor(`JSON.stringify(window.__beatProductor.sequence.toJSON()) === ${JSON.stringify(before)}`, 2000, 'Ctrl+Z desfez');
+});
+
+await check('layout: nada vaza para o lado, do celular ao monitor; cabeçalho numa linha no notebook', async () => {
+  for (const [width, height] of [[390, 800], [768, 900], [1280, 720], [1366, 768], [1920, 1000]]) {
+    await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(150);
+    const size = await evaluate(`({
+      page: document.documentElement.scrollWidth, header: document.querySelector('header').offsetHeight,
+      roll: document.getElementById('roll-scroll').clientHeight,
+      cut: [...document.querySelectorAll('header button, footer button')].filter(b => b.offsetWidth && b.getBoundingClientRect().right > innerWidth).length,
+    })`);
+    assert.ok(size.page <= width, `${width}px: a página tem ${size.page}px`);
+    assert.equal(size.cut, 0, `${width}px: botão cortado`);
+    assert.ok(size.roll > height * 0.4, `${width}px: grid com só ${size.roll}px`);
+    if (width >= 1280) assert.ok(size.header < 90, `${width}px: cabeçalho quebrou (${size.header}px)`);
+  }
+  await page('Emulation.clearDeviceMetricsOverride');
+  await sleep(150);
+});
+
 let projectBefore = null;
 const SNAPSHOT = `JSON.stringify({
   notes: window.__beatProductor.sequence.toJSON().map(({instrument, midi, start, duration, kind}) => [instrument, midi, start, duration, kind]).sort(),
@@ -931,6 +1019,8 @@ const SNAPSHOT = `JSON.stringify({
 await check('Exportar projeto baixa um arquivo de texto legível', async () => {
   await setControl('volume-lead', 40);
   await setControl('meter-select', '3/4');
+  await clickElement('#project-menu-button');
+  await waitFor('!document.getElementById("project-menu").hidden', 2000, 'menu Projeto aberto');
   await clickElement('#export-project-button');
   const deadline = Date.now() + 10000;
   let file = null;
@@ -1000,21 +1090,21 @@ if (testExport) {
     await setControl('loop-checkbox', false);
   });
 
-  await check('a seta do Exportar abre o menu; "Exportar como WAV" baixa um WAV válido', async () => {
-    assert.equal(await evaluate('document.getElementById("export-button").textContent'), 'Exportar MP3');
+  await check('a seta do Exportar abre o menu; "Tudo em WAV" baixa um WAV válido', async () => {
+    assert.equal(await evaluate('document.getElementById("export-button").textContent'), 'EXPORTAR TUDO');
     assert.equal(await evaluate('document.getElementById("export-menu").hidden'), true);
     await clickElement('#export-menu-button');
     await waitFor('!document.getElementById("export-menu").hidden', 2000, 'menu aberto');
     assert.equal(await evaluate('document.getElementById("export-menu-button").getAttribute("aria-expanded")'), 'true');
-    const options = await evaluate('[...document.querySelectorAll("#export-menu [data-format]")].map(b => b.dataset.format)');
-    assert.deepEqual(options, ['mp3', 'wav']);
+    const options = await evaluate('[...document.querySelectorAll("#export-menu [data-format]")].map(b => `${b.dataset.scope}-${b.dataset.format}`)');
+    assert.deepEqual(options, ['all-mp3', 'all-wav', 'this-mp3', 'this-wav']);
     // Clicar fora fecha o menu sem exportar.
     await clickElement('header h1'); // fora do menu
     await waitFor('document.getElementById("export-menu").hidden', 2000, 'menu fechou ao clicar fora');
 
     await clickElement('#export-menu-button');
     await waitFor('!document.getElementById("export-menu").hidden', 2000, 'menu aberto de novo');
-    await clickElement('#export-menu [data-format="wav"]');
+    await clickElement('#export-menu [data-scope="all"][data-format="wav"]');
     await waitFor('document.getElementById("export-menu").hidden', 2000, 'menu fecha ao escolher');
     const deadline = Date.now() + 30000;
     let file = null;
@@ -1031,7 +1121,37 @@ if (testExport) {
     assert.ok(bytes.length > 10000, 'arquivo muito pequeno');
     await waitFor('document.querySelector(".toast-success")?.textContent.includes("WAV gerado")', 3000, 'mensagem de sucesso do WAV');
     await waitFor('!document.getElementById("export-button").disabled', 3000, 'botão reabilitado');
-    assert.equal(await evaluate('document.getElementById("export-button").textContent'), 'Exportar MP3');
+    assert.equal(await evaluate('document.getElementById("export-button").textContent'), 'EXPORTAR TUDO');
+  });
+
+  await check('EXPORTAR ESTE envia e baixa só o instrumento selecionado', async () => {
+    const before = await evaluate('window.__beatProductor.sequence.toJSON()');
+    await evaluate(`(() => {
+      const { sequence } = window.__beatProductor;
+      sequence.clear();
+      sequence.addNote({ instrument: 'piano', midi: 60, start: 0, duration: 12 });
+      sequence.addNote({ instrument: 'bass', midi: 60, start: 12, duration: 12 });
+      window.__realFetch = window.fetch;
+      window.fetch = (url, init) => { window.__exportBody = JSON.parse(init.body); return window.__realFetch(url, init); };
+    })()`);
+    await setControl('instrument-select', 'bass');
+    await clickElement('#export-this-button');
+    const deadline = Date.now() + 30000;
+    let file = null;
+    while (Date.now() < deadline && !file) {
+      file = readdirSync(downloadDir).find((name) => name.endsWith('-baixo.mp3'));
+      await sleep(200);
+    }
+    assert.ok(file, 'nenhum -baixo.mp3 baixado');
+    assert.deepEqual(await evaluate('window.__exportBody.events.map(e => e.instrument)'), ['bass']);
+    await waitFor('!document.getElementById("export-this-button").disabled', 3000, 'botão reabilitado');
+    assert.equal(await evaluate('document.getElementById("export-this-button").textContent'), 'EXPORTAR ESTE');
+    // Instrumento sem notas: aviso com o nome, sem arquivo.
+    await setControl('instrument-select', 'lead');
+    await clickElement('#export-this-button');
+    await waitFor('[...document.querySelectorAll(".toast-error")].some(t => t.textContent.includes("Lead Synth não tem notas"))', 3000, 'aviso');
+    await evaluate(`(() => { window.fetch = window.__realFetch; window.__beatProductor.sequence.loadJSON(${JSON.stringify(before)}); })()`);
+    await setControl('instrument-select', 'piano');
   });
 
   await check('exportar sem notas mostra erro amigável (sem chamar o servidor)', async () => {

@@ -14,7 +14,7 @@
  */
 import {
   BARS, BPM, DEFAULT_DIVISION, DEFAULT_INSTRUMENT, DEFAULT_METER, DIVISIONS, INSTRUMENT_IDS,
-  LEGACY_DIVISIONS, LOOPS, METERS, VOLUME,
+  LEGACY_DIVISIONS, LOOPS, METERS, REVERB, VOLUME,
 } from '../config.js';
 import {
   migrateBassOctave, migrateBottomKitMidi, migrateDrumItems, migrateLegacyDrumItems, migrateSingleHihat,
@@ -27,6 +27,10 @@ export function defaultVolumes() {
   return Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, VOLUME.DEFAULT]));
 }
 
+export function defaultReverbs() {
+  return Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, REVERB.DEFAULT]));
+}
+
 export function defaultSettings() {
   return {
     instrument: DEFAULT_INSTRUMENT,
@@ -37,6 +41,7 @@ export function defaultSettings() {
     loop: false,
     loops: LOOPS.DEFAULT,
     volumes: defaultVolumes(),
+    reverbs: defaultReverbs(),
   };
 }
 
@@ -45,6 +50,15 @@ export function sanitizeVolumes(raw) {
   if (!raw || typeof raw !== 'object') return base;
   return Object.fromEntries(
     INSTRUMENT_IDS.map((id) => [id, toBoundedInt(raw[id], VOLUME.MIN, VOLUME.MAX, base[id])]),
+  );
+}
+
+/** Projetos salvos antes do reverb não têm o campo: ficam secos, como soavam. */
+export function sanitizeReverbs(raw) {
+  const base = defaultReverbs();
+  if (!raw || typeof raw !== 'object') return base;
+  return Object.fromEntries(
+    INSTRUMENT_IDS.map((id) => [id, toBoundedInt(raw[id], REVERB.MIN, REVERB.MAX, base[id])]),
   );
 }
 
@@ -64,6 +78,7 @@ export function sanitizeSettings(raw) {
     loop: raw.loop === true,
     loops: toBoundedInt(raw.loops, LOOPS.MIN, LOOPS.MAX, base.loops),
     volumes: sanitizeVolumes(raw.volumes),
+    reverbs: sanitizeReverbs(raw.reverbs),
   };
 }
 
